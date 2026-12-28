@@ -31,7 +31,7 @@ from opentagger.matching.normalize import normalize, normalize_artist, squash
 
 _CHUNK = 4 << 20
 _SEARCH_BATCH = 5_000
-# Готова база плюс тимчасові файли сортування; виміряно 2,5 (BENCHMARKS.md).
+# Готова база плюс тимчасові файли сортування; найбільше виміряно 2,45 (BENCHMARKS.md).
 _SPACE_FACTOR = 3
 _CACHE_KIB = 1 << 20
 # Далі все впирається у запис одним потоком (BENCHMARKS.md).
