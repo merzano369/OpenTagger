@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import re
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -21,12 +20,12 @@ from opentagger.db.music import MusicDb
 from opentagger.db.plan import PlanStore
 from opentagger.db.records import to_json
 from opentagger.matching.scoring import TRACK_WEIGHT, album_similarity, compare, judge, same_song
+from opentagger.matching.versions import is_remaster
 
 # Кандидати з майже однаковою оцінкою відрізняються лише виданням, а не самою піснею.
 _SAME_RANK = 4.0
 _SHOWN = 10
 _TYPES = {"Album": 0, "EP": 1, "Single": 2}
-_REMASTER = re.compile(r"\bremaster", re.IGNORECASE)
 # Запуск процесів у Windows коштує близько секунди, для малої бібліотеки це довше за саму роботу.
 _POOL_FROM = 300
 
@@ -93,14 +92,16 @@ def _leaders(hint: Tags, candidates: list[Candidate]) -> list[Candidate]:
 
 def _preference(candidate: Candidate, hint: Tags, explained: Counter[str]) -> tuple[object, ...]:
     compilation = "Compilation" in candidate.secondary_types
-    wants_remaster = bool(_REMASTER.search(f"{hint.title} {hint.album}"))
-    is_remaster = bool(_REMASTER.search(f"{candidate.album} {candidate.release_comment}"))
+    wants_remaster = is_remaster(hint.title, hint.album)
+    remaster = is_remaster(
+        candidate.title, candidate.recording_comment, candidate.album, candidate.release_comment
+    )
     # Збірка хітів легко накриває кілька треків з різних альбомів, тому важить удвічі менше.
     coverage = explained[candidate.release_id] * (0.5 if compilation else 1)
     return (
         bool(hint.release_id) and candidate.release_id != hint.release_id,
         bool(hint.recording_id) and candidate.recording_id != hint.recording_id,
-        wants_remaster != is_remaster,
+        wants_remaster != remaster,
         -album_similarity(hint.album, candidate) if hint.album else 0,
         -coverage,
         not candidate.official,

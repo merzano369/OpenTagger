@@ -15,6 +15,7 @@ class JobControl:
 
     def __init__(self, on_progress: Callable[[str, int, int], None] | None = None) -> None:
         self._on_progress = on_progress
+        self.warnings: list[str] = []
         self._cancelled = threading.Event()
         self._running = threading.Event()
         self._running.set()
@@ -24,6 +25,11 @@ class JobControl:
         if self._on_progress:
             self._on_progress(stage, done, total)
         self.checkpoint()
+
+    def warn(self, message: str) -> None:
+        """Операція триває, але користувачу варто про це знати."""
+        if message not in self.warnings:
+            self.warnings.append(message)
 
     def checkpoint(self) -> None:
         self._running.wait()

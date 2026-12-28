@@ -65,6 +65,19 @@ MIGRATIONS: tuple[str, ...] = (
     CREATE INDEX plan_item_recording ON plan_item (recording_id);
     CREATE INDEX plan_item_target ON plan_item (target_key);
     """,
+    """
+    CREATE TABLE fingerprint (
+        path     TEXT PRIMARY KEY,
+        size     INTEGER NOT NULL,
+        mtime_ns INTEGER NOT NULL,
+        duration INTEGER NOT NULL,
+        value    TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE sound_match (
+        fingerprint BLOB PRIMARY KEY CHECK (length(fingerprint) = 32),
+        recordings  TEXT NOT NULL CHECK (json_valid(recordings))
+    ) STRICT, WITHOUT ROWID;
+    """,
 )
 
 

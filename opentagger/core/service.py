@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -9,16 +10,18 @@ import httpx
 from opentagger import APP_NAME, __version__
 from opentagger.core.control import JobControl
 from opentagger.core.paths import data_dir
-from opentagger.core.pipeline import Pipeline
+from opentagger.core.pipeline import Pipeline, Step
 from opentagger.core.settings import Settings
 from opentagger.db.app import SettingsStore, connect
-from opentagger.db.caches import FileCache, MatchCache
+from opentagger.db.caches import FileCache, MatchCache, SoundCache
 from opentagger.db.download import DumpDownloader
 from opentagger.db.importer import build_music_db
 from opentagger.db.music import MusicDb, MusicDbInfo
 from opentagger.db.plan import PlanStore
 from opentagger.library.scan import ScanStep
+from opentagger.matching.acoustid import AcoustId, RateLimiter, calculate_fingerprint, find_fpcalc
 from opentagger.matching.recognize import RecognizeStep
+from opentagger.matching.verify import Fingerprinter, VerifyStep
 
 _TIMEOUT = httpx.Timeout(20, connect=10)
 
@@ -26,9 +29,19 @@ _TIMEOUT = httpx.Timeout(20, connect=10)
 class OpenTagger:
     """Один екземпляр на потік: з'єднання з базами між потоками не передаються."""
 
-    def __init__(self, home: Path | None = None, transport: httpx.BaseTransport | None = None):
+    def __init__(
+        self,
+        home: Path | None = None,
+        *,
+        transport: httpx.BaseTransport | None = None,
+        limiter: RateLimiter | None = None,
+        fingerprinter: Fingerprinter | None = None,
+    ) -> None:
+        """`limiter` спільний для всіх екземплярів; решта параметрів потрібна тестам."""
         self.home = home or data_dir()
         self._transport = transport
+        self._limiter = limiter or RateLimiter()
+        self._fingerprinter = fingerprinter or _default_fingerprinter()
         self._db = connect(self.home / "app.db")
         self._settings_store = SettingsStore(self._db)
         self.settings = self._settings_store.load()
@@ -86,14 +99,23 @@ class OpenTagger:
         root = root.absolute()
         if not root.is_dir():
             raise NotADirectoryError(f"Папки нема: {root}")
-        self._pipeline(root).run(control)
+        with self._client() as client:
+            self._pipeline(root, client).run(control)
 
-    def _pipeline(self, root: Path) -> Pipeline:
+    def _pipeline(self, root: Path, client: httpx.Client) -> Pipeline:
         """Новий крок додається одним рядком у цьому списку."""
-        return Pipeline(
-            self.plan,
-            [
-                ScanStep(root, FileCache(self._db), self.settings.read_workers),
-                RecognizeStep(self.music_path, MatchCache(self._db), self.settings),
-            ],
-        )
+        s = self.settings
+        steps: list[Step] = [
+            ScanStep(root, FileCache(self._db), s.read_workers),
+            RecognizeStep(self.music_path, MatchCache(self._db), s),
+        ]
+        if s.acoustid_key and self._fingerprinter:
+            source = AcoustId(client, s.acoustid_key, self._limiter)
+            sounds = SoundCache(self._db)
+            steps.append(VerifyStep(self.music_path, sounds, source, self._fingerprinter, s))
+        return Pipeline(self.plan, steps)
+
+
+def _default_fingerprinter() -> Fingerprinter | None:
+    fpcalc = find_fpcalc()
+    return partial(calculate_fingerprint, fpcalc) if fpcalc else None
