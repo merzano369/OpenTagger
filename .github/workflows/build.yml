@@ -1,0 +1,48 @@
+name: Збірка
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e .[build]
+      - name: fpcalc із перевіркою контрольної суми
+        run: python packaging/fetch_fpcalc.py
+      - name: Програма
+        run: pyinstaller packaging/opentagger.spec --noconfirm
+      - name: Перевірка зібраної програми
+        run: python packaging/smoke_test.py dist/OpenTagger
+      - name: Інсталятор
+        shell: pwsh
+        run: |
+          $version = python -c "import opentagger; print(opentagger.__version__)"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$version" packaging\installer.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Встановлення й видалення
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\*-setup.exe
+          Start-Process $setup -ArgumentList '/VERYSILENT', '/CURRENTUSER', "/DIR=$env:RUNNER_TEMP\app" -Wait
+          & "$env:RUNNER_TEMP\app\opentagger-cli.exe" history
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Start-Process "$env:RUNNER_TEMP\app\unins000.exe" -ArgumentList '/VERYSILENT' -Wait
+          if (Test-Path "$env:RUNNER_TEMP\app\OpenTagger.exe") { throw 'Програма не видалилася' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenTagger-setup
+          path: dist/*-setup.exe
