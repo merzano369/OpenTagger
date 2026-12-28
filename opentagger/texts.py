@@ -20,6 +20,9 @@ STAGES = {
     "verify": "Перевірка за звуком",
     "duplicates": "Дублікати",
     "singles": "Singles",
+    "naming": "Нові імена",
+    "apply": "Застосування",
+    "apply:retry": "Завершення",
 }
 
 FIELDS = {

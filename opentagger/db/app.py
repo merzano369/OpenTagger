@@ -36,6 +36,7 @@ MIGRATIONS: tuple[str, ...] = (
     CREATE TABLE plan_item (
         id             INTEGER PRIMARY KEY,
         path           TEXT NOT NULL UNIQUE,
+        path_key       TEXT NOT NULL,
         folder         TEXT NOT NULL,
         track          TEXT NOT NULL CHECK (json_valid(track)),
         hint           TEXT NOT NULL CHECK (json_valid(hint)),
@@ -64,6 +65,7 @@ MIGRATIONS: tuple[str, ...] = (
     CREATE INDEX plan_item_album ON plan_item (album_key, place);
     CREATE INDEX plan_item_recording ON plan_item (recording_id);
     CREATE INDEX plan_item_target ON plan_item (target_key);
+    CREATE INDEX plan_item_path ON plan_item (path_key);
     """,
     """
     CREATE TABLE fingerprint (
@@ -83,6 +85,38 @@ MIGRATIONS: tuple[str, ...] = (
         path   TEXT PRIMARY KEY,
         origin TEXT CHECK (json_valid(origin))
     ) STRICT;
+    """,
+    """
+    CREATE TABLE operation (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        root       TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        state      TEXT NOT NULL CHECK (state IN ('applying', 'applied', 'undoing', 'undone'))
+    ) STRICT;
+    CREATE TABLE change (
+        id        INTEGER PRIMARY KEY,
+        operation INTEGER NOT NULL REFERENCES operation ON DELETE CASCADE,
+        source    TEXT NOT NULL,
+        target    TEXT NOT NULL,
+        old_tags  BLOB,
+        new_tags  TEXT CHECK (json_valid(new_tags)),
+        cover     TEXT NOT NULL,
+        before    TEXT CHECK (json_valid(before)),
+        after     TEXT CHECK (json_valid(after)),
+        state     TEXT NOT NULL CHECK (state IN ('pending', 'done', 'failed', 'undone')),
+        error     TEXT NOT NULL DEFAULT ''
+    ) STRICT;
+    CREATE INDEX change_operation ON change (operation, id);
+    CREATE TABLE picture (
+        hash BLOB PRIMARY KEY CHECK (length(hash) = 32),
+        data BLOB NOT NULL
+    ) STRICT;
+    CREATE TABLE change_picture (
+        change   INTEGER NOT NULL REFERENCES change ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position >= 0),
+        picture  BLOB NOT NULL REFERENCES picture,
+        PRIMARY KEY (change, position)
+    ) STRICT, WITHOUT ROWID;
     """,
 )
 

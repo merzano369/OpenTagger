@@ -83,10 +83,15 @@ class Candidate:
             albumartist=self.albumartist,
             track=self.track,
             disc=self.disc,
-            date=self.date,
+            date=self.date or _safe_date(tags.date),
             recording_id=self.recording_id,
             release_id=self.release_id,
         )
+
+
+def _safe_date(date: str) -> str:
+    """Дату «рік і місяць» ID3v2.3 не зберігає, тому від неї лишається рік."""
+    return date if len(date) == 10 else date[:4]
 
 
 class Status(StrEnum):

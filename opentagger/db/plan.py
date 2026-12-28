@@ -25,7 +25,17 @@ _READ_COLUMNS = (
 )
 _COLUMNS = [
     *_READ_COLUMNS.split(", "),
-    *("path", "folder", "status", "changed", "title_key", "artist_key", "album_key", "place"),
+    *(
+        "path",
+        "path_key",
+        "folder",
+        "status",
+        "changed",
+        "title_key",
+        "artist_key",
+        "album_key",
+        "place",
+    ),
     *("recording_id", "target_key"),
 ]
 _READ = f"SELECT {_READ_COLUMNS} FROM plan_item"
@@ -171,6 +181,25 @@ class PlanStore:
         )
         return [sorted(map(int, row[0].split(","))) for row in rows]
 
+    # Запити для нових імен
+
+    def shared_targets(self) -> list[list[int]]:
+        """Групи рядків, що претендують на одне ім'я."""
+        rows = self._db.execute(
+            "SELECT group_concat(id) FROM plan_item WHERE target_key IS NOT NULL"
+            " AND problem IS NULL GROUP BY target_key HAVING count(*) > 1"
+        )
+        return [sorted(map(int, row[0].split(","))) for row in rows]
+
+    def leaving(self, path_keys: Iterable[str]) -> set[str]:
+        """Які з цих шляхів звільняться, бо файл звідти переїде."""
+        rows = self._db.execute(
+            "SELECT path_key FROM plan_item WHERE path_key IN (SELECT value FROM json_each(?))"
+            " AND changed AND target_key <> path_key",
+            (json.dumps(list(path_keys)),),
+        )
+        return {row[0] for row in rows}
+
     def album_artists_in(self, folder: Path) -> set[str]:
         """Виконавці альбому, записані зараз у файлах папки та її підпапок."""
         rows = self._db.execute(
@@ -236,6 +265,7 @@ def _row(item: PlannedChange) -> tuple[Any, ...]:
         item.cover,
         item.problem,
         str(item.track.path),
+        target_key(item.track.path),
         str(item.track.path.parent),
         item.status,
         item.has_changes,
