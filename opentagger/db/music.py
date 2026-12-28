@@ -24,6 +24,7 @@ WHERE search MATCH ?
 ORDER BY CASE WHEN ?2 > 0 THEN abs(coalesce(recording.length, 86400000) - ?2) END, recording.id
 LIMIT ?3
 """
+# CROSS JOIN задає порядок: деякі версії SQLite починали б з усієї таблиці recording.
 _CANDIDATES = """
 SELECT recording.gid AS recording_gid, recording.comment AS recording_comment,
     coalesce(track.length, recording.length, 0) AS length,
@@ -38,7 +39,7 @@ SELECT recording.gid AS recording_gid, recording.comment AS recording_comment,
         JOIN secondary_type s ON s.id = rs.secondary_type
         WHERE rs.release_group = release.release_group ORDER BY s.id)) AS secondary_types
 FROM json_each(?) wanted
-JOIN recording ON recording.id = wanted.value
+CROSS JOIN recording ON recording.id = wanted.value
 JOIN track ON track.recording = recording.id
 JOIN medium ON medium.id = track.medium
 JOIN release ON release.id = medium.release
