@@ -215,13 +215,12 @@ class OpenTagger:
         operation = self.interrupted()
         if operation is None:
             raise ValueError("Перерваних операцій нема")
-        self.plan.clear()
-        finish = (
-            self._applier.undo
-            if operation.state is OperationState.UNDOING
-            else self._applier.resume
-        )
-        return finish(operation.id, operation.root, control)
+        try:
+            if operation.state is OperationState.UNDOING:
+                return self._applier.undo(operation.id, operation.root, control)
+            return self._applier.resume(operation.id, operation.root, self.plan, control)
+        finally:
+            self.plan.clear()
 
     def _refuse_if_interrupted(self) -> None:
         if self.interrupted():

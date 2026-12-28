@@ -171,6 +171,11 @@ class Journal:
     def _place(self, left: Path, arrived: Path, placement: Placement) -> None:
         self._managed.move(left, arrived, placement.managed, placement.origin)
 
+    def sources(self, operation: int) -> set[Path]:
+        """Файли, наміри щодо яких уже записано."""
+        rows = self._db.execute("SELECT source FROM change WHERE operation = ?", (operation,))
+        return {Path(row[0]) for row in rows}
+
     def changes(
         self, operation: int, *states: ChangeState, newest_first: bool = False, batch: int = 50
     ) -> Iterator[list[Change]]:

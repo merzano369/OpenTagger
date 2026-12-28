@@ -64,7 +64,13 @@ class Applier:
     def apply(self, root: Path, plan: PlanStore, control: JobControl) -> Report:
         """Виконати план. Зупинка лишає вже зроблене, його можна скасувати."""
         operation = self._journal.start(root)
+        self._finish_plan(operation, plan, control)
+        return self._complete(operation, root)
+
+    def _finish_plan(self, operation: int, plan: PlanStore, control: JobControl) -> None:
+        """Виконати все, чого операція ще не торкалася, і те, що чекає на звільнення місця."""
         ids = plan.ids("changed")
+        begun = self._journal.sources(operation)
         duplicates = set(plan.ids("duplicates"))
         # Дублікати звільняють імена, на які чекають файли, що лишаються.
         ids.sort(key=lambda item_id: item_id not in duplicates)
@@ -72,12 +78,12 @@ class Applier:
         try:
             for chunk in _chunks(ids):
                 control.step("apply", done, len(ids))
-                self._run(operation, self._prepare(plan.get(chunk)))
+                items = plan.get(chunk)
+                self._run(operation, self._prepare([i for i in items if i.track.path not in begun]))
                 done += len(chunk)
             self._retry(operation, _perform, control, ChangeState.PENDING)
         except Cancelled:
             self._journal.drop_pending(operation)
-        return self._complete(operation, root)
 
     def _prepare(self, items: list[PlannedChange]) -> list[Change]:
         """Наміри разом зі старими тегами та місцями файлів."""
@@ -191,15 +197,12 @@ class Applier:
 
     # Відновлення
 
-    def resume(self, operation: int, root: Path, control: JobControl) -> Report:
-        """Довести до кінця застосування, яке обірвалося."""
+    def resume(self, operation: int, root: Path, plan: PlanStore, control: JobControl) -> Report:
+        """Довести до кінця застосування, яке обірвалося. План після збою лишився в базі."""
         for changes in self._journal.changes(operation, ChangeState.PENDING):
             for change in changes:
                 io_path(temp_path(change.source)).unlink(missing_ok=True)
-        try:
-            self._retry(operation, _perform, control, ChangeState.PENDING)
-        except Cancelled:
-            self._journal.drop_pending(operation)
+        self._finish_plan(operation, plan, control)
         return self._complete(operation, root)
 
 
@@ -277,6 +280,10 @@ def _revert(change: Change) -> None:
     if not exists(here):
         raise ApplyError("файл зник")
     if not interrupted and not moved:
+        if change.old is None or take_snapshot(io_path(source)) == change.old:
+            # Скасування обірвалося одразу після перенесення: файл уже такий, як був.
+            change.state = ChangeState.UNDONE
+            return
         raise ApplyError("файл перенесено після операції")
     if occupied(source, here):
         raise TargetTaken
