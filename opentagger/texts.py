@@ -181,7 +181,6 @@ UI = {
     "will_change": "Буде змінено файлів: {count}",
     "apply_question": "Змінити файлів: {count}? Операцію можна буде скасувати.",
     "undo_question": "Скасувати операцію від {when}? Змінених файлів: {count}.",
-    "nothing_to_undo": "Скасовувати нема чого",
     "report": "Змінено файлів: {done}.",
     "report_undo": "Повернуто файлів: {done}.",
     "report_errors": "Не вдалося: {count}",
@@ -251,7 +250,6 @@ SETTINGS = {
     "workers": "Кількість потоків",
     "slow_disk": "Повільний диск (HDD або флешка)",
     "theme": "Тема",
-    "default_place": "стандартне місце",
 }
 
 GENRE_MODES = {

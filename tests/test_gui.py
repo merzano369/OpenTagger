@@ -6,8 +6,8 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDropEvent, QGuiApplication
+from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
+from PySide6.QtGui import QDragEnterEvent, QDropEvent, QGuiApplication
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 from pytestqt.qtbot import QtBot
 
@@ -75,9 +75,20 @@ def test_full_cycle_and_screenshots(qtbot: QtBot, window: MainWindow, library: L
     before = {path: path.read_bytes() for path in library.root.rglob("*.*")}
     assert not window.apply.isEnabled()
 
-    # Папку кинули у вікно мишею.
+    # Папку кинули у вікно мишею; окремий файл вікно не приймає.
     data = QMimeData()
-    data.setUrls([QUrl.fromLocalFile(str(library.root))])
+    for path in (library.root / "різне/demo.ogg", library.root):
+        data.setUrls([QUrl.fromLocalFile(str(path))])
+        enter = QDragEnterEvent(
+            QPoint(5, 5),
+            Qt.DropAction.CopyAction,
+            data,
+            Qt.MouseButton.LeftButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        enter.ignore()
+        window.dragEnterEvent(enter)
+        assert enter.isAccepted() == path.is_dir()
     window.dropEvent(
         QDropEvent(
             QPointF(5, 5),
