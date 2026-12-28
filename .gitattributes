@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.flac binary
+*.mp3 binary
+*.m4a binary
+*.ogg binary
+*.opus binary
+*.png binary

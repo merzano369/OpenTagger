@@ -1,0 +1,45 @@
+"""Прогрес, пауза й зупинка довгих операцій."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+
+
+class Cancelled(Exception):
+    """Користувач зупинив операцію."""
+
+
+class JobControl:
+    """Спільний для операції та інтерфейсу. Операція викликає `step`, інтерфейс — решту."""
+
+    def __init__(self, on_progress: Callable[[str, int, int], None] | None = None) -> None:
+        self._on_progress = on_progress
+        self._cancelled = threading.Event()
+        self._running = threading.Event()
+        self._running.set()
+
+    def step(self, stage: str, done: int = 0, total: int = 0) -> None:
+        """Повідомити прогрес (total=0 — обсяг невідомий), зачекати на паузі, перервати."""
+        if self._on_progress:
+            self._on_progress(stage, done, total)
+        self.checkpoint()
+
+    def checkpoint(self) -> None:
+        self._running.wait()
+        if self._cancelled.is_set():
+            raise Cancelled
+
+    def cancel(self) -> None:
+        self._cancelled.set()
+        self._running.set()
+
+    def pause(self) -> None:
+        self._running.clear()
+
+    def resume(self) -> None:
+        self._running.set()
+
+    @property
+    def paused(self) -> bool:
+        return not self._running.is_set()
