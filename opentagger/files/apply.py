@@ -8,7 +8,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 from opentagger.core.control import Cancelled, JobControl
-from opentagger.core.models import Action, PlannedChange, Tags
+from opentagger.core.models import Action, PlannedChange, Tags, is_move
 from opentagger.db.journal import Change, ChangeState, Journal, OperationState, Placement
 from opentagger.db.managed import ManagedFiles
 from opentagger.db.plan import PlanStore
@@ -229,7 +229,7 @@ def _perform(change: Change) -> None:
             raise TargetTaken
         if change.new is not None:
             change.new = _write(source, change.new, change.cover)
-        if source != target:
+        if is_move(source, target):
             move(source, target)
     elif not exists(target):
         raise ApplyError("файл зник")
@@ -287,7 +287,7 @@ def _revert(change: Change) -> None:
             if not interrupted and change.new and read_tags(io_path(here)) != change.new:
                 raise ApplyError("теги змінено після операції")
             rewrite(here, lambda temp: restore_snapshot(temp, old))
-    if here != source:
+    if is_move(here, source):
         move(here, source)
     change.state = ChangeState.UNDONE
 

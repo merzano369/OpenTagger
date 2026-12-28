@@ -12,6 +12,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from opentagger.core.models import Tags
+from opentagger.db.managed import ManagedFiles
 from opentagger.db.records import tags_from, to_json
 from opentagger.library.tags import Snapshot
 
@@ -74,6 +75,7 @@ class Journal:
 
     def __init__(self, db: sqlite3.Connection) -> None:
         self._db = db
+        self._managed = ManagedFiles(db)
 
     # Операції
 
@@ -167,12 +169,7 @@ class Journal:
         self._db.execute("COMMIT")
 
     def _place(self, left: Path, arrived: Path, placement: Placement) -> None:
-        self._db.execute("DELETE FROM managed_file WHERE path = ?", (str(left),))
-        if placement.managed:
-            self._db.execute(
-                "REPLACE INTO managed_file VALUES (?, ?)",
-                (str(arrived), to_json(placement.origin) if placement.origin else None),
-            )
+        self._managed.move(left, arrived, placement.managed, placement.origin)
 
     def changes(
         self, operation: int, *states: ChangeState, newest_first: bool = False, batch: int = 50

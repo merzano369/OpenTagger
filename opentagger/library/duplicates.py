@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from opentagger.core.control import JobControl
@@ -55,6 +56,7 @@ class DuplicatesStep:
         for place in _places(group):
             best = max(place, key=_rank)
             kept.append(best)
+            _inherit_genre(best, place)
             self._discard([item for item in place if item is not best])
 
         sizes = plan.album_sizes({album_key(item) for item in kept})
@@ -68,7 +70,9 @@ class DuplicatesStep:
             return
         worst = min(albums, key=_rank)
         if best.track.quality > worst.track.quality:
-            best.tags, best.candidate = worst.tags, worst.candidate
+            genre = worst.tags.genre or best.tags.genre
+            best.tags = replace(worst.tags, genre=genre)
+            best.candidate = worst.candidate
             singles.remove(best)
             singles.append(worst)
         self._discard(singles)
@@ -84,6 +88,13 @@ class DuplicatesStep:
             item.action = Action.DUPLICATE
             item.tags = item.track.tags
             item.target = free_path(self._target / item.track.path.relative_to(self._root))
+
+
+def _inherit_genre(best: PlannedChange, place: Sequence[PlannedChange]) -> None:
+    """Жанр не береться з бази, тож разом із гіршою копією він зник би назавжди."""
+    if not best.tags.genre:
+        genre = next((item.tags.genre for item in place if item.tags.genre), "")
+        best.tags = replace(best.tags, genre=genre)
 
 
 def _places(group: Sequence[PlannedChange]) -> list[list[PlannedChange]]:

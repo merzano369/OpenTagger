@@ -22,7 +22,7 @@ def temp_path(path: Path) -> Path:
 
 
 def same_file(one: Path, two: Path) -> bool:
-    return exists(one) and exists(two) and os.path.samefile(io_path(one), io_path(two))
+    return exists(one) and exists(two) and io_path(one).samefile(io_path(two))
 
 
 def occupied(target: Path, source: Path) -> bool:

@@ -151,6 +151,11 @@ class Problem(StrEnum):
     TARGET_TAKEN = "target_taken"
 
 
+def is_move(source: Path, target: Path) -> bool:
+    """У Windows шляхи рівні незалежно від регістру, але виправити регістр імені теж треба."""
+    return source != target or source.name != target.name
+
+
 @dataclass(slots=True)
 class PlannedChange:
     """Один рядок таблиці «Було → Стане»."""
@@ -177,7 +182,7 @@ class PlannedChange:
 
     @property
     def moves(self) -> bool:
-        return self.target is not None and self.target != self.track.path
+        return self.target is not None and is_move(self.track.path, self.target)
 
     @property
     def has_changes(self) -> bool:
