@@ -8,6 +8,7 @@
 
 **English** · [Українська](README.uk.md)
 
+[![Download](https://img.shields.io/github/v/release/merzano369/OpenTagger?label=download&color=f26a1b)](https://github.com/merzano369/OpenTagger/releases/latest)
 [![Tests](https://github.com/merzano369/OpenTagger/actions/workflows/ci.yml/badge.svg)](https://github.com/merzano369/OpenTagger/actions/workflows/ci.yml)
 [![Installer](https://github.com/merzano369/OpenTagger/actions/workflows/build.yml/badge.svg)](https://github.com/merzano369/OpenTagger/actions/workflows/build.yml)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
@@ -89,9 +90,8 @@ The test files contained almost no audio, so applying changes to real music take
 
 You need 64-bit Windows and about 32 GB of free space for the first setup: 8 GB for the download and 24 GB for the build. The finished database takes about 13 GB.
 
-1. Sign in to GitHub and open the [latest successful build](https://github.com/merzano369/OpenTagger/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess).
-2. Download `OpenTagger-setup` at the bottom of the page and unzip it.
-3. Run the installer. If SmartScreen appears, choose **More info → Run anyway**.
+1. Download `OpenTagger-…-setup.exe` from the [latest release](https://github.com/merzano369/OpenTagger/releases/latest).
+2. Run the installer. If SmartScreen appears, choose **More info → Run anyway**.
 
 <details>
 <summary><b>Run from source</b> (Python 3.11 or newer)</summary>

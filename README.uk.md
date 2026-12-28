@@ -8,6 +8,7 @@
 
 [English](README.md) · **Українська**
 
+[![Download](https://img.shields.io/github/v/release/merzano369/OpenTagger?label=download&color=f26a1b)](https://github.com/merzano369/OpenTagger/releases/latest)
 [![Tests](https://github.com/merzano369/OpenTagger/actions/workflows/ci.yml/badge.svg)](https://github.com/merzano369/OpenTagger/actions/workflows/ci.yml)
 [![Installer](https://github.com/merzano369/OpenTagger/actions/workflows/build.yml/badge.svg)](https://github.com/merzano369/OpenTagger/actions/workflows/build.yml)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
@@ -89,9 +90,8 @@ OpenTagger — безплатна програма для Windows з відкр�
 
 Потрібна 64-бітна Windows і близько 32 ГБ вільного місця на перше налаштування: 8 ГБ на завантаження й 24 ГБ на збірку. Готова база займає близько 13 ГБ.
 
-1. Увійдіть у GitHub і відкрийте [останню успішну збірку](https://github.com/merzano369/OpenTagger/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess).
-2. Унизу сторінки завантажте `OpenTagger-setup` і розпакуйте.
-3. Запустіть інсталятор. Якщо з'явиться SmartScreen, натисніть «Докладніше» → «Виконати в будь-якому разі».
+1. Завантажте `OpenTagger-…-setup.exe` з [останнього випуску](https://github.com/merzano369/OpenTagger/releases/latest).
+2. Запустіть інсталятор. Якщо з'явиться SmartScreen, натисніть «Докладніше» → «Виконати в будь-якому разі».
 
 <details>
 <summary><b>Запуск із вихідного коду</b> (Python 3.11 або новіший)</summary>
