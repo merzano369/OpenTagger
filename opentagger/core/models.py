@@ -7,7 +7,7 @@ from enum import StrEnum
 from pathlib import Path
 
 AUDIO_SUFFIXES = frozenset({".flac", ".mp3", ".m4a", ".ogg", ".opus"})
-LOSSLESS_FORMATS = frozenset({"flac"})
+LOSSLESS_FORMATS = frozenset({"flac", "alac"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,7 +46,9 @@ class Track:
     @property
     def quality(self) -> tuple[bool, int, int, int]:
         """Що більше, то краще: без втрат, бітність, частота, бітрейт."""
-        return (self.format in LOSSLESS_FORMATS, self.bits, self.sample_rate, self.bitrate)
+        lossless = self.format in LOSSLESS_FORMATS
+        # Бітрейт FLAC залежить від стиснення, а не від якості.
+        return (lossless, self.bits, self.sample_rate, 0 if lossless else self.bitrate // 1000)
 
 
 @dataclass(frozen=True, slots=True)

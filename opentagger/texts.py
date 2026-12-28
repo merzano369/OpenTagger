@@ -16,7 +16,10 @@ STAGES = {
     "check": "Перевірка бази",
     "scan": "Читання тегів",
     "recognize": "Розпізнавання",
+    "genre": "Жанри",
     "verify": "Перевірка за звуком",
+    "duplicates": "Дублікати",
+    "singles": "Singles",
 }
 
 FIELDS = {

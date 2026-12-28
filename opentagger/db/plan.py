@@ -9,7 +9,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
-from opentagger.core.models import Action, PlannedChange, Problem, Status
+from opentagger.core.models import Action, PlannedChange, Problem, Status, Tags
 from opentagger.db.records import (
     candidate_from,
     match_from,
@@ -18,6 +18,7 @@ from opentagger.db.records import (
     track_from,
 )
 from opentagger.matching.normalize import normalize, normalize_artist
+from opentagger.matching.versions import song_key
 
 _READ_COLUMNS = (
     "id, track, hint, managed, tags, match, candidate, action, target, origin, cover, problem"
@@ -143,6 +144,42 @@ class PlanStore:
         rows = self._db.execute(f"SELECT id FROM plan_item WHERE {clause} ORDER BY id")
         return [row[0] for row in rows]
 
+    # Запити для дублікатів і Singles
+
+    def album_sizes(self, keys: Iterable[str]) -> dict[str, int]:
+        """Скільки різних треків кожного альбому є в бібліотеці. Копії рахуються за один."""
+        rows = self._db.execute(
+            "SELECT album_key, count(DISTINCT CASE place % 10000 WHEN 0 THEN -id ELSE place END)"
+            " FROM plan_item WHERE album_key IN (SELECT value FROM json_each(?))"
+            " AND action <> 'duplicate' GROUP BY album_key",
+            (json.dumps(list(keys)),),
+        )
+        return dict(rows.fetchall())
+
+    def same_songs(self) -> list[list[int]]:
+        """Групи впевнених треків з однаковими назвою, версією та виконавцем."""
+        return self._groups("artist_key, title_key")
+
+    def same_recordings(self) -> list[list[int]]:
+        """Групи впевнених треків з однаковим MBID запису."""
+        return self._groups("recording_id")
+
+    def _groups(self, columns: str) -> list[list[int]]:
+        rows = self._db.execute(
+            "SELECT group_concat(id) FROM plan_item WHERE status = 'sure' AND action = 'arrange'"
+            f" GROUP BY {columns} HAVING count(*) > 1 ORDER BY min(id)"
+        )
+        return [sorted(map(int, row[0].split(","))) for row in rows]
+
+    def album_artists_in(self, folder: Path) -> set[str]:
+        """Виконавці альбому, записані зараз у файлах папки та її підпапок."""
+        rows = self._db.execute(
+            "SELECT DISTINCT coalesce(json_extract(track, '$.tags.albumartist'), '')"
+            " FROM plan_item WHERE folder = ?1 OR substr(folder, 1, length(?2)) = ?2",
+            (str(folder), str(folder) + os.sep),
+        )
+        return {row[0] for row in rows}
+
 
 _FILTERS = {
     "all": "1",
@@ -167,10 +204,24 @@ def target_key(path: Path) -> str:
     return os.path.normpath(path).casefold()
 
 
+def _known_tags(item: PlannedChange) -> Tags:
+    """Поки трек не впізнано, про його місце на альбомі відомо лише з підказок."""
+    return item.tags if item.status is Status.SURE else item.hint
+
+
+def album_key(item: PlannedChange) -> str:
+    """Однаковий для треків одного альбому; порожній, якщо альбом невідомий."""
+    tags = _known_tags(item)
+    if not tags.album:
+        return ""
+    # Сингл часто зветься так само, як альбом, але його треки до альбому не належать.
+    single = item.candidate is not None and item.candidate.primary_type == "Single"
+    artist = normalize_artist(tags.albumartist or tags.artist)
+    return f"{artist}/{normalize(tags.album)}{'/single' if single else ''}"
+
+
 def _row(item: PlannedChange) -> tuple[Any, ...]:
-    # Поки трек не впізнано, про його місце на альбомі відомо лише з підказок.
-    known = item.tags if item.status is Status.SURE else item.hint
-    album = f"{normalize_artist(known.albumartist or known.artist)}/{normalize(known.album)}"
+    known = _known_tags(item)
     return (
         item.id or None,
         to_json(item.track),
@@ -188,9 +239,9 @@ def _row(item: PlannedChange) -> tuple[Any, ...]:
         str(item.track.path.parent),
         item.status,
         item.has_changes,
-        normalize(known.title),
+        song_key(item.candidate) if item.candidate else normalize(known.title),
         normalize_artist(known.artist),
-        album if known.album else "",
+        album_key(item),
         known.disc * 10_000 + known.track,
         known.recording_id,
         target_key(item.target) if item.target else None,

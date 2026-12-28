@@ -6,22 +6,19 @@ from pathlib import Path
 import pytest
 
 from opentagger.core.control import JobControl
-from opentagger.core.models import PlannedChange, Problem, Status
+from opentagger.core.models import Problem, Status
 from opentagger.core.service import OpenTagger
 from opentagger.library import scan
 from opentagger.matching import recognize
-from tests.library import make_audio
+from tests.library import make_audio, rows
 
 
 @pytest.fixture
-def app(music_path: Path, home: Path):  # type: ignore[no-untyped-def]
-    with OpenTagger() as service:
-        service.save_settings(replace(service.settings, music_db=str(music_path), workers=2))
-        yield service
-
-
-def rows(app: OpenTagger) -> list[PlannedChange]:
-    return app.plan.get(app.plan.ids())
+def app(app: OpenTagger) -> OpenTagger:
+    """Без розкладки: тут перевіряється лише аналіз."""
+    plain = replace(app.settings, duplicates=False, lonely_tracks=False, single_releases=False)
+    app.save_settings(plain)
+    return app
 
 
 def test_scan_reads_library_without_touching_it(app: OpenTagger, tmp_path: Path) -> None:

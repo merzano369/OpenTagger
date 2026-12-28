@@ -78,6 +78,12 @@ MIGRATIONS: tuple[str, ...] = (
         recordings  TEXT NOT NULL CHECK (json_valid(recordings))
     ) STRICT, WITHOUT ROWID;
     """,
+    """
+    CREATE TABLE managed_file (
+        path   TEXT PRIMARY KEY,
+        origin TEXT CHECK (json_valid(origin))
+    ) STRICT;
+    """,
 )
 
 

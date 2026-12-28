@@ -65,6 +65,12 @@ def candidate_version(candidate: Candidate) -> Version:
     return Version(frozenset(markers), title.remix)
 
 
+def song_key(candidate: Candidate) -> str:
+    """Однаковий для копій однієї пісні й різний для ремікса, концерту та інших версій."""
+    version = candidate_version(candidate)
+    return "|".join([core_title(candidate.title), *sorted(version.markers), version.remix])
+
+
 def is_remaster(*texts: str) -> bool:
     return any(REMASTER in _find(normalize(text)) for text in texts)
 

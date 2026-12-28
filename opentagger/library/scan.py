@@ -9,10 +9,12 @@ from itertools import islice
 from pathlib import Path
 
 from opentagger.core.control import JobControl
-from opentagger.core.models import AUDIO_SUFFIXES, PlannedChange, Problem, Track
+from opentagger.core.models import AUDIO_SUFFIXES, PlannedChange, Problem, Tags, Track
 from opentagger.core.pipeline import Phase
 from opentagger.db.caches import FileCache
+from opentagger.db.managed import ManagedFiles
 from opentagger.db.plan import PlanStore
+from opentagger.library.singles import forget_singles, restore_origin
 from opentagger.library.tags import read_track
 from opentagger.matching.filename import complete_hint
 
@@ -42,9 +44,10 @@ class ScanStep:
     name = "scan"
     phase = Phase.ANALYSE
 
-    def __init__(self, root: Path, cache: FileCache, workers: int) -> None:
+    def __init__(self, root: Path, cache: FileCache, managed: ManagedFiles, workers: int) -> None:
         self._root = root
         self._cache = cache
+        self._managed = managed
         self._workers = workers
 
     def run(self, plan: PlanStore, control: JobControl) -> None:
@@ -54,7 +57,8 @@ class ScanStep:
         with ThreadPoolExecutor(self._workers) as pool:
             while batch := list(islice(files, _BATCH)):
                 tracks = self._read(batch, pool)
-                plan.save(map(self._item, tracks))
+                managed = self._managed.get(track.path for track in tracks)
+                plan.save(self._item(track, managed) for track in tracks)
                 done += len(tracks)
                 control.step(self.name, done)
         self._cache.forget_missing(self._root)
@@ -67,11 +71,15 @@ class ScanStep:
         known |= {track.path: track for track in fresh}
         return [known[path] for path, _, _ in stats if path in known]
 
-    def _item(self, track: Track) -> PlannedChange:
+    def _item(self, track: Track, managed: dict[Path, Tags | None]) -> PlannedChange:
+        origin = managed.get(track.path)
+        # Для файлу в Singles шукати треба за справжнім альбомом, а не за тим, що в тегах.
+        tags = restore_origin(track.tags, origin) if origin else forget_singles(track.tags)
         return PlannedChange(
             track=track,
             tags=track.tags,
-            hint=complete_hint(track.tags, track.path.relative_to(self._root)),
+            hint=complete_hint(tags, track.path.relative_to(self._root)),
+            managed=track.path in managed,
             problem=Problem.UNREADABLE if track.error else None,
         )
 

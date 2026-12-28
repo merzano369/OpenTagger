@@ -11,14 +11,18 @@ from opentagger import APP_NAME, __version__
 from opentagger.core.control import JobControl
 from opentagger.core.paths import data_dir
 from opentagger.core.pipeline import Pipeline, Step
-from opentagger.core.settings import Settings
+from opentagger.core.settings import GenreMode, Settings
 from opentagger.db.app import SettingsStore, connect
 from opentagger.db.caches import FileCache, MatchCache, SoundCache
 from opentagger.db.download import DumpDownloader
 from opentagger.db.importer import build_music_db
+from opentagger.db.managed import ManagedFiles
 from opentagger.db.music import MusicDb, MusicDbInfo
 from opentagger.db.plan import PlanStore
+from opentagger.library.duplicates import DuplicatesStep
+from opentagger.library.genre import GenreStep
 from opentagger.library.scan import ScanStep
+from opentagger.library.singles import SinglesStep
 from opentagger.matching.acoustid import AcoustId, RateLimiter, calculate_fingerprint, find_fpcalc
 from opentagger.matching.recognize import RecognizeStep
 from opentagger.matching.verify import Fingerprinter, VerifyStep
@@ -104,15 +108,20 @@ class OpenTagger:
 
     def _pipeline(self, root: Path, client: httpx.Client) -> Pipeline:
         """Новий крок додається одним рядком у цьому списку."""
-        s = self.settings
-        steps: list[Step] = [
-            ScanStep(root, FileCache(self._db), s.read_workers),
-            RecognizeStep(self.music_path, MatchCache(self._db), s),
-        ]
+        s, db = self.settings, self._db
+        steps: list[Step] = [ScanStep(root, FileCache(db), ManagedFiles(db), s.read_workers)]
+        if s.genre_mode is not GenreMode.OFF:
+            steps.append(GenreStep(root, s.genre_mode))
+        steps.append(RecognizeStep(self.music_path, MatchCache(db), s))
         if s.acoustid_key and self._fingerprinter:
             source = AcoustId(client, s.acoustid_key, self._limiter)
-            sounds = SoundCache(self._db)
-            steps.append(VerifyStep(self.music_path, sounds, source, self._fingerprinter, s))
+            steps.append(
+                VerifyStep(self.music_path, SoundCache(db), source, self._fingerprinter, s)
+            )
+        if s.duplicates:
+            steps.append(DuplicatesStep(root, s))
+        if s.single_releases or s.lonely_tracks:
+            steps.append(SinglesStep(root, s))
         return Pipeline(self.plan, steps)
 
 
