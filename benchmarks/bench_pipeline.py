@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import sqlite3
@@ -89,6 +90,16 @@ def timed_scan(app: OpenTagger, root: Path) -> tuple[float, float, dict[str, flo
     return total, memory.peak_mb, steps
 
 
+def digest(app: OpenTagger) -> str:
+    """Контрольна сума плану: самі плани зіпсували б замір пам'яті."""
+    total = hashlib.sha256()
+    ids = app.plan.ids()
+    for start in range(0, len(ids), 1000):
+        for item in app.plan.get(ids[start : start + 1000]):
+            total.update(repr((item.track.path, item.tags, item.status, item.target)).encode())
+    return total.hexdigest()
+
+
 def bench(tracks: int, music: Path, workers: list[int], apply: bool) -> None:
     root, home = FOLDER / f"library-{tracks}" / "Музика", FOLDER / f"library-{tracks}" / "home"
     shutil.rmtree(root.parent, ignore_errors=True)
@@ -107,14 +118,7 @@ def bench(tracks: int, music: Path, workers: list[int], apply: bool) -> None:
             )
             again, _, _ = timed_scan(app, root)
             print(f"  повторно: {again:.1f} с", flush=True)
-            ids = app.plan.ids()
-            plans.append(
-                [
-                    (i.track.path, i.tags, i.status, i.target)
-                    for start in range(0, len(ids), 1000)
-                    for i in app.plan.get(ids[start : start + 1000])
-                ]
-            )
+            plans.append(digest(app))
             if count != workers[-1]:
                 continue
             counts = {name: app.plan.count(name) for name in ("sure", "doubt", "missing")}
