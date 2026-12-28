@@ -17,6 +17,54 @@ MIGRATIONS: tuple[str, ...] = (
         value TEXT NOT NULL CHECK (json_valid(value))
     ) STRICT, WITHOUT ROWID;
     """,
+    """
+    CREATE TABLE file_cache (
+        path     TEXT PRIMARY KEY,
+        size     INTEGER NOT NULL,
+        mtime_ns INTEGER NOT NULL,
+        track    TEXT NOT NULL CHECK (json_valid(track))
+    ) STRICT;
+    CREATE TABLE match_cache (
+        path  TEXT PRIMARY KEY REFERENCES file_cache ON DELETE CASCADE,
+        key   TEXT NOT NULL,
+        match TEXT NOT NULL CHECK (json_valid(match))
+    ) STRICT;
+    CREATE TABLE plan (
+        id   INTEGER PRIMARY KEY CHECK (id = 1),
+        root TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE plan_item (
+        id             INTEGER PRIMARY KEY,
+        path           TEXT NOT NULL UNIQUE,
+        folder         TEXT NOT NULL,
+        track          TEXT NOT NULL CHECK (json_valid(track)),
+        hint           TEXT NOT NULL CHECK (json_valid(hint)),
+        managed        INTEGER NOT NULL CHECK (managed IN (0, 1)),
+        tags           TEXT NOT NULL CHECK (json_valid(tags)),
+        match          TEXT NOT NULL CHECK (json_valid(match)),
+        candidate      TEXT CHECK (json_valid(candidate)),
+        base_tags      TEXT CHECK (json_valid(base_tags)),
+        base_candidate TEXT CHECK (json_valid(base_candidate)),
+        action         TEXT NOT NULL,
+        target         TEXT,
+        origin         TEXT CHECK (json_valid(origin)),
+        cover          TEXT NOT NULL,
+        problem        TEXT,
+        status         TEXT NOT NULL,
+        changed        INTEGER NOT NULL CHECK (changed IN (0, 1)),
+        title_key      TEXT NOT NULL,
+        artist_key     TEXT NOT NULL,
+        album_key      TEXT NOT NULL,
+        place          INTEGER NOT NULL,
+        recording_id   TEXT NOT NULL,
+        target_key     TEXT
+    ) STRICT;
+    CREATE INDEX plan_item_folder ON plan_item (folder, id);
+    CREATE INDEX plan_item_song ON plan_item (artist_key, title_key);
+    CREATE INDEX plan_item_album ON plan_item (album_key, place);
+    CREATE INDEX plan_item_recording ON plan_item (recording_id);
+    CREATE INDEX plan_item_target ON plan_item (target_key);
+    """,
 )
 
 

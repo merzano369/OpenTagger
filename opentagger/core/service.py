@@ -9,11 +9,16 @@ import httpx
 from opentagger import APP_NAME, __version__
 from opentagger.core.control import JobControl
 from opentagger.core.paths import data_dir
+from opentagger.core.pipeline import Pipeline
 from opentagger.core.settings import Settings
 from opentagger.db.app import SettingsStore, connect
+from opentagger.db.caches import FileCache, MatchCache
 from opentagger.db.download import DumpDownloader
 from opentagger.db.importer import build_music_db
 from opentagger.db.music import MusicDb, MusicDbInfo
+from opentagger.db.plan import PlanStore
+from opentagger.library.scan import ScanStep
+from opentagger.matching.recognize import RecognizeStep
 
 _TIMEOUT = httpx.Timeout(20, connect=10)
 
@@ -27,6 +32,7 @@ class OpenTagger:
         self._db = connect(self.home / "app.db")
         self._settings_store = SettingsStore(self._db)
         self.settings = self._settings_store.load()
+        self.plan = PlanStore(self._db)
 
     def close(self) -> None:
         self._db.close()
@@ -72,3 +78,22 @@ class OpenTagger:
         info = self.build_music_db(dump, control)
         dump.unlink()
         return info
+
+    # Бібліотека
+
+    def scan(self, root: Path, control: JobControl) -> None:
+        """Скласти план змін для бібліотеки. Файли при цьому не змінюються."""
+        root = root.absolute()
+        if not root.is_dir():
+            raise NotADirectoryError(f"Папки нема: {root}")
+        self._pipeline(root).run(control)
+
+    def _pipeline(self, root: Path) -> Pipeline:
+        """Новий крок додається одним рядком у цьому списку."""
+        return Pipeline(
+            self.plan,
+            [
+                ScanStep(root, FileCache(self._db), self.settings.read_workers),
+                RecognizeStep(self.music_path, MatchCache(self._db), self.settings),
+            ],
+        )

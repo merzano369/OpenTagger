@@ -139,6 +139,11 @@ class MusicDb:
         raw = _gid_bytes(gid)
         return [row[0] for row in self._db.execute(_RECORDING_BY_GID, (raw,))] if raw else []
 
+    def recording_gid(self, recording: int) -> str:
+        """Чинний MBID запису."""
+        row = self._db.execute("SELECT gid FROM recording WHERE id = ?", (recording,)).fetchone()
+        return str(UUID(bytes=row[0]))
+
     def recordings_by_isrc(self, isrc: str) -> list[int]:
         code = isrc.replace("-", "").upper()
         rows = self._db.execute("SELECT recording FROM isrc WHERE isrc = ? LIMIT 40", (code,))

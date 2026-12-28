@@ -47,7 +47,7 @@ strict = true
 [[tool.mypy.overrides]]
 module = ["indexed_bzip2.*", "mutagen.*"]
 ignore_missing_imports = true
-follow_untyped_imports = false
+follow_imports = "skip"
 
 [tool.ruff]
 line-length = 100

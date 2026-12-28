@@ -174,6 +174,9 @@ class PlannedChange:
 
     @property
     def has_changes(self) -> bool:
-        return self.problem is None and (
-            self.moves or bool(self.cover) or self.tags != self.track.tags
+        """Сумнівні, незнайдені й конфліктні треки програма не чіпає."""
+        return (
+            self.status is Status.SURE
+            and self.problem is None
+            and (self.moves or bool(self.cover) or self.tags != self.track.tags)
         )
