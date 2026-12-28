@@ -14,7 +14,6 @@ dependencies = [
     "PySide6>=6.8",
     "mutagen>=1.47",
     "RapidFuzz>=3.9",
-    "indexed_bzip2>=1.6",
     "httpx>=0.27",
 ]
 
@@ -45,7 +44,7 @@ python_version = "3.11"
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["indexed_bzip2.*", "mutagen.*"]
+module = ["mutagen.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 

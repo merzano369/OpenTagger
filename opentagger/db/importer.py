@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import shutil
 import sqlite3
 import tarfile
@@ -14,11 +15,10 @@ from operator import itemgetter
 from pathlib import Path
 from typing import IO
 
-import indexed_bzip2
-
 from opentagger.core.control import JobControl
 from opentagger.core.parallel import bounded_map
 from opentagger.db import music_schema as schema
+from opentagger.db.bzip import Bz2Reader
 from opentagger.db.copyformat import (
     LAYOUTS,
     DumpFormatError,
@@ -70,7 +70,14 @@ def build_music_db(
         ):
             _Builder(db, control, pool, pool_size, workers).build(dump)
         building.replace(target)
-    except (tarfile.TarError, DumpFormatError, sqlite3.Error, EOFError, RuntimeError) as error:
+    except (
+        tarfile.TarError,
+        DumpFormatError,
+        sqlite3.Error,
+        EOFError,
+        OSError,
+        ValueError,
+    ) as error:
         raise ImportFailed(f"Не вдалося зібрати базу: {error}") from error
     finally:
         building.unlink(missing_ok=True)
@@ -118,10 +125,9 @@ class _Builder:
         dump_time = ""
         missing = set(schema.INSERTS)
         with (
-            closing(indexed_bzip2.open(str(dump), parallelization=self._unpack_workers)) as raw,
-            tarfile.open(fileobj=raw, mode="r|") as archive,
+            closing(Bz2Reader(dump, self._unpack_workers)) as raw,
+            tarfile.open(fileobj=io.BufferedReader(raw, _CHUNK), mode="r|") as archive,
         ):
-            position = raw.raw.bz2reader.tell_compressed  # у бітах
             for member in archive:
                 stream = archive.extractfile(member)
                 if stream is None:
@@ -137,7 +143,7 @@ class _Builder:
                 if layouts is None:
                     raise DumpFormatError("в архіві нема SCHEMA_SEQUENCE перед таблицями")
                 for rows in self._parsed(layouts[table], stream):
-                    self._control.step(f"table:{table}", position() // 8, total)
+                    self._control.step(f"table:{table}", raw.position, total)
                     self._insert(schema.INSERTS[table], rows)
                 missing.discard(table)
         if missing:

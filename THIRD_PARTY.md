@@ -11,7 +11,6 @@
 | [PySide6, Qt](https://www.qt.io/qt-for-python) | LGPL-3.0 | інтерфейс |
 | [mutagen](https://github.com/quodlibet/mutagen) | GPL-2.0-or-later | теги |
 | [RapidFuzz](https://github.com/rapidfuzz/RapidFuzz) | MIT | нечітке порівняння |
-| [indexed_bzip2](https://github.com/mxmlnkn/indexed_bzip2) | MIT або Apache-2.0 | паралельне розпакування дампа |
 | [httpx](https://github.com/encode/httpx), [httpcore](https://github.com/encode/httpcore) | BSD-3-Clause | мережа |
 | [h11](https://github.com/python-hyper/h11), [anyio](https://github.com/agronholm/anyio) | MIT | залежності httpx |
 | [idna](https://github.com/kjd/idna) | BSD-3-Clause | залежність httpx |
