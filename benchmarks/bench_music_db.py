@@ -1,4 +1,7 @@
-"""Замір збірки бази та пошуку: python -m benchmarks.bench_music_db [кількість записів]."""
+"""Замір збірки бази та пошуку.
+
+python -m benchmarks.bench_music_db [кількість записів | готова база]
+"""
 
 from __future__ import annotations
 
@@ -7,6 +10,7 @@ import random
 import sqlite3
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 
 from benchmarks.memory import PeakMemory
@@ -38,19 +42,23 @@ def bench_import(dump: Path, target: Path, workers: int) -> None:
     )
 
 
-def bench_search(path: Path, count: int = 3000) -> None:
-    db = sqlite3.connect(path)
-    top = db.execute("SELECT max(id) FROM recording").fetchone()[0]
+def sample(path: Path, count: int) -> list[tuple[str, str, float]]:
+    """Випадкові записи бази: назва, виконавець, тривалість."""
+    with closing(sqlite3.connect(path)) as db:
+        top = db.execute("SELECT max(id) FROM recording").fetchone()[0]
     rng = random.Random(1)
-    rows = [
-        db.execute(
-            "SELECT r.name, a.name, r.length FROM recording r JOIN credit_member a"
-            " ON a.credit = r.credit WHERE r.id = ?",
-            (rng.randint(1, top),),
-        ).fetchone()
-        for _ in range(count)
-    ]
-    db.close()
+    rows = []
+    with MusicDb(path) as music:
+        while len(rows) < count:
+            # Номери у справжній базі йдуть із пропусками.
+            if found := music.candidates([rng.randint(1, top)]):
+                rows.append((found[0].title, found[0].artist, found[0].length))
+    return rows
+
+
+def bench_search(path: Path, count: int = 3000) -> None:
+    rows = sample(path, count)
+    rng = random.Random(2)
 
     def typo(text: str) -> str:
         at = rng.randrange(len(text))
@@ -68,7 +76,7 @@ def bench_search(path: Path, count: int = 3000) -> None:
             for title, artist, length in rows:
                 query = change(title, artist)
                 started = time.perf_counter()
-                found = music.candidates(music.find(*query, seconds=length / 1000))
+                found = music.candidates(music.find(*query, seconds=length))
                 times.append(time.perf_counter() - started)
                 hits += any(c.title == title and c.artist == artist for c in found)
             print(
@@ -79,6 +87,9 @@ def bench_search(path: Path, count: int = 3000) -> None:
 
 
 def main() -> None:
+    if len(sys.argv) > 1 and not sys.argv[1].isdigit():
+        bench_search(Path(sys.argv[1]))
+        return
     recordings = int(sys.argv[1]) if len(sys.argv) > 1 else 1_000_000
     FOLDER.mkdir(exist_ok=True)
     dump, target = FOLDER / f"dump-{recordings}.tar.bz2", FOLDER / f"music-{recordings}.db"
