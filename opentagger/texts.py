@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from opentagger.core.models import Action, Candidate, PlannedChange, Problem, Reason, Status
+from opentagger.core.settings import GenreMode, Theme
 from opentagger.db.journal import OperationState
 
 STAGES = {
@@ -144,3 +145,113 @@ def relative_text(path: Path, root: Path) -> str:
     if path.is_relative_to(root):
         return str(path.relative_to(root))
     return str(path.relative_to(root.parent)) if path.is_relative_to(root.parent) else str(path)
+
+
+UI = {
+    "drop": "Перетягніть сюди папку з музикою",
+    "choose_folder": "Вибрати папку…",
+    "rescan": "Сканувати знову",
+    "settings": "Налаштування",
+    "history": "Історія",
+    "database": "База музики",
+    "status": "Статус",
+    "before": "Було",
+    "after": "Стане",
+    "tags": "Теги",
+    "why": "Пояснення",
+    "no_changes": "без змін",
+    "apply": "Застосувати",
+    "undo_last": "Скасувати останнє",
+    "stop": "Зупинити",
+    "pause": "Пауза",
+    "resume": "Продовжити",
+    "ready": "Готово",
+    "stopped": "Зупинено",
+    "empty": "Виберіть рядок, щоб побачити зміни й кандидатів",
+    "changes": "Зміни в тегах",
+    "field": "Поле",
+    "candidates": "Кандидати",
+    "search_hint": "Ручний пошук: назва, виконавець, альбом",
+    "search": "Знайти",
+    "nothing_found": "Нічого не знайдено",
+    "accept": "Прийняти кандидата",
+    "keep": "Лишити як є",
+    "will_change": "Буде змінено файлів: {count}",
+    "apply_question": "Змінити файлів: {count}? Операцію можна буде скасувати.",
+    "undo_question": "Скасувати операцію від {when}? Змінених файлів: {count}.",
+    "nothing_to_undo": "Скасовувати нема чого",
+    "report": "Змінено файлів: {done}.",
+    "report_undo": "Повернуто файлів: {done}.",
+    "report_errors": "Не вдалося: {count}",
+    "interrupted": "Попередня операція від {when} обірвалася.\nФайли цілі. Що зробити?",
+    "finish_it": "Довести до кінця",
+    "undo_it": "Скасувати",
+    "later": "Пізніше",
+    "error": "Помилка",
+    "history_undo": "Скасувати вибрану",
+    "close": "Закрити",
+    "operation": "Операція",
+    "files": "Файлів",
+    "folder": "Папка",
+    "no_acoustid": "Перевірка за звуком вимкнена: ключ AcoustID не введено",
+    "no_fpcalc": "Перевірка за звуком вимкнена: не знайдено програму fpcalc",
+}
+
+SETUP = {
+    "title": "База музики",
+    "intro": "Для роботи потрібна локальна база MusicBrainz. Її можна завантажити зараз або"
+    " зібрати з уже скачаного файлу mbdump.tar.bz2.\nНа час збірки потрібно близько 40 ГБ,"
+    " готова база займе орієнтовно 10–20 ГБ.",
+    "place": "Місце для бази",
+    "browse": "Змінити…",
+    "free": "Вільно: {free:.1f} ГБ",
+    "current": "Зараз: дамп від {date}, записів {recordings}, розмір {size:.2f} ГБ",
+    "none": "Бази ще нема",
+    "download": "Завантажити й зібрати",
+    "update": "Оновити базу",
+    "from_file": "Взяти готовий файл…",
+    "done": "Базу зібрано: записів {recordings}, розмір {size:.2f} ГБ",
+    "cancelled": "Зупинено. Завантажену частину збережено, її можна докачати.",
+    "file_filter": "Дамп MusicBrainz (*.tar.bz2)",
+}
+
+SETTINGS = {
+    "title": "Налаштування",
+    "library": "Бібліотека",
+    "names": "Імена",
+    "recognition": "Розпізнавання",
+    "program": "Програма",
+    "genre_mode": "Жанр з папки",
+    "duplicates": "Прибирати дублікати",
+    "single_releases": "Сингли — в одну папку Singles",
+    "lonely_tracks": "Одиночні треки з альбомів — теж у Singles",
+    "lonely_threshold": "Скільки треків альбому ще вважати одиночними",
+    "split_singles": "Ділити Singles на «Сингли» та «Окремі треки з альбомів»",
+    "covers": "Додавати обкладинки",
+    "covers_replace": "Замінювати наявні обкладинки",
+    "cover_size": "Розмір обкладинки, пікселів",
+    "template": "Шаблон для альбомів",
+    "singles_template": "Шаблон для Singles",
+    "presets": "Готові шаблони",
+    "fields": "Поля: {names}. Номер із нулем: {{track:02}}",
+    "example": "Приклад: {name}",
+    "sure_score": "«Впевнено» від",
+    "missing_score": "«Не знайдено» нижче",
+    "rival_margin": "Відрив від другого кандидата",
+    "duration_tolerance": "Допустима різниця тривалості, с",
+    "acoustid_key": "Ключ AcoustID",
+    "acoustid_link": '<a href="https://acoustid.org/new-application">Отримати ключ</a>',
+    "music_db": "Файл бази музики",
+    "workers": "Кількість потоків",
+    "slow_disk": "Повільний диск (HDD або флешка)",
+    "theme": "Тема",
+    "default_place": "стандартне місце",
+}
+
+GENRE_MODES = {
+    GenreMode.OFF: "Не чіпати жанр",
+    GenreMode.SUBFOLDERS: "Назва папки верхнього рівня",
+    GenreMode.SELECTED: "Назва вибраної папки",
+}
+
+THEMES = {Theme.SYSTEM: "Як у системі", Theme.LIGHT: "Світла", Theme.DARK: "Темна"}

@@ -30,6 +30,7 @@ from opentagger.library.singles import SinglesStep
 from opentagger.matching.acoustid import AcoustId, RateLimiter, calculate_fingerprint, find_fpcalc
 from opentagger.matching.recognize import RecognizeStep, accept
 from opentagger.matching.verify import Fingerprinter, VerifyStep
+from opentagger.texts import UI
 
 _TIMEOUT = httpx.Timeout(20, connect=10)
 
@@ -131,6 +132,12 @@ class OpenTagger:
             steps.append(SinglesStep(root, s))
         steps.append(NamingStep(root, s))
         return Pipeline(self.plan, steps)
+
+    def sound_problem(self) -> str:
+        """Чому сумнівні треки не перевіряються за звуком; порожньо, якщо все гаразд."""
+        if not self.settings.acoustid_key:
+            return UI["no_acoustid"]
+        return "" if self._fingerprinter else UI["no_fpcalc"]
 
     # Ручний вибір
 
