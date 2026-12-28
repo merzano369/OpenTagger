@@ -36,8 +36,6 @@ MIGRATIONS: tuple[str, ...] = (
     CREATE TABLE plan_item (
         id             INTEGER PRIMARY KEY,
         path           TEXT NOT NULL UNIQUE,
-        path_key       TEXT NOT NULL,
-        folder         TEXT NOT NULL,
         track          TEXT NOT NULL CHECK (json_valid(track)),
         hint           TEXT NOT NULL CHECK (json_valid(hint)),
         managed        INTEGER NOT NULL CHECK (managed IN (0, 1)),
@@ -46,26 +44,33 @@ MIGRATIONS: tuple[str, ...] = (
         candidate      TEXT CHECK (json_valid(candidate)),
         base_tags      TEXT CHECK (json_valid(base_tags)),
         base_candidate TEXT CHECK (json_valid(base_candidate)),
-        action         TEXT NOT NULL,
+        action         TEXT NOT NULL CHECK (action IN ('arrange', 'duplicate', 'single')),
         target         TEXT,
         origin         TEXT CHECK (json_valid(origin)),
         cover          TEXT NOT NULL,
-        problem        TEXT,
-        status         TEXT NOT NULL,
-        changed        INTEGER NOT NULL CHECK (changed IN (0, 1)),
-        title_key      TEXT NOT NULL,
-        artist_key     TEXT NOT NULL,
-        album_key      TEXT NOT NULL,
-        place          INTEGER NOT NULL,
-        recording_id   TEXT NOT NULL,
-        target_key     TEXT
+        problem        TEXT
     ) STRICT;
-    CREATE INDEX plan_item_folder ON plan_item (folder, id);
-    CREATE INDEX plan_item_song ON plan_item (artist_key, title_key);
-    CREATE INDEX plan_item_album ON plan_item (album_key, place);
-    CREATE INDEX plan_item_recording ON plan_item (recording_id);
-    CREATE INDEX plan_item_target ON plan_item (target_key);
-    CREATE INDEX plan_item_path ON plan_item (path_key);
+    -- Ключі для пошуку й групування, обчислені з plan_item.
+    CREATE TABLE plan_key (
+        item         INTEGER PRIMARY KEY REFERENCES plan_item ON DELETE CASCADE,
+        path_key     TEXT NOT NULL,
+        folder       TEXT NOT NULL,
+        status       TEXT NOT NULL,
+        changed      INTEGER NOT NULL CHECK (changed IN (0, 1)),
+        title_key    TEXT NOT NULL,
+        artist_key   TEXT NOT NULL,
+        album_key    TEXT NOT NULL,
+        place        INTEGER NOT NULL,
+        recording_id TEXT NOT NULL,
+        target_key   TEXT
+    ) STRICT;
+    CREATE INDEX plan_key_folder ON plan_key (folder, item);
+    CREATE INDEX plan_key_song ON plan_key (artist_key, title_key);
+    CREATE INDEX plan_key_album ON plan_key (album_key, place);
+    CREATE INDEX plan_key_recording ON plan_key (recording_id);
+    CREATE INDEX plan_key_target ON plan_key (target_key);
+    CREATE INDEX plan_key_path ON plan_key (path_key);
+    CREATE VIEW plan_row AS SELECT * FROM plan_item JOIN plan_key ON plan_key.item = plan_item.id;
     """,
     """
     CREATE TABLE fingerprint (

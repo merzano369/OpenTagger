@@ -104,3 +104,62 @@ erDiagram
 ### Цілісність
 
 Під час імпорту зовнішні ключі не перевіряються, після нього виконуються `PRAGMA foreign_key_check` та `PRAGMA integrity_check`. Робочу базу замінює лише файл, що пройшов обидві перевірки.
+
+## База програми
+
+```mermaid
+erDiagram
+    file_cache ||--o| match_cache : "результат для файлу"
+    plan_item ||--|| plan_key : "ключі пошуку"
+    operation ||--o{ change : "зміни"
+    change ||--o{ change_picture : "старі картинки"
+    picture ||--o{ change_picture : ""
+
+    setting { text name PK; text value }
+    file_cache { text path PK; int size; int mtime_ns; text track }
+    match_cache { text path PK,FK; text key; text match }
+    fingerprint { text path PK; int size; int mtime_ns; int duration; text value }
+    sound_match { blob fingerprint PK; text recordings }
+    plan { int id PK; text root }
+    plan_item { int id PK; text path UK; text track; text hint; int managed; text tags; text match; text candidate; text base_tags; text base_candidate; text action; text target; text origin; text cover; text problem }
+    plan_key { int item PK,FK; text path_key; text folder; text status; int changed; text title_key; text artist_key; text album_key; int place; text recording_id; text target_key }
+    managed_file { text path PK; text origin }
+    operation { int id PK; text root; text started_at; text state }
+    change { int id PK; int operation FK; text source; text target; blob old_tags; text new_tags; text cover; text before; text after; text state; text error }
+    picture { blob hash PK; blob data }
+    change_picture { int change PK,FK; int position PK; blob picture FK }
+```
+
+Колонки `track`, `tags`, `match`, `origin` та подібні містять JSON. Для бази це неподільні значення: програма завжди читає й записує їх цілком, а запити всередину не заглядають. Виняток один — виконавець альбому файлів у папці Singles, раз за сканування.
+
+### Нормальні форми
+
+| Таблиця | Ключі | Функціональні залежності |
+|---|---|---|
+| `setting` | `name` | `name → value` |
+| `file_cache` | `path`; `track` | `path → size, mtime_ns, track`; `track → path` (шлях є частиною опису файлу) |
+| `match_cache` | `path` | `path → key, match` |
+| `fingerprint` | `path` | `path → size, mtime_ns, duration, value` |
+| `sound_match` | `fingerprint` | `fingerprint → recordings` |
+| `plan` | `id` | `id → root`; рядок один |
+| `plan_item` | `id`; `path`; `track` | `id →` усі інші; `path → id`; `track → path` |
+| `plan_key` | `item` | `item →` усі інші |
+| `managed_file` | `path` | `path → origin` |
+| `operation` | `id` | `id → root, started_at, state` |
+| `change` | `id` | `id →` усі інші |
+| `picture` | `hash`; `data` | `hash → data`; `data → hash` |
+| `change_picture` | `(change, position)` | `change, position → picture` |
+
+Усі таблиці в **НФБК**. Пояснення до двох місць:
+
+- `plan_key` містить значення, обчислені з `plan_item`: нормалізовані назви, статус, ознаку зміни. Якби вони лежали в `plan_item`, з'явилися б транзитивні залежності (`target → target_key`, `match → status`). Окрема таблиця — похідна структура, як і пошуковий індекс FTS5: її можна перебудувати з `plan_item`. Обидві записуються в одній транзакції.
+- `change.new_tags` не повторює `plan_item.tags`: план тимчасовий, а журнал зберігається й після нього.
+
+### Навіщо що потрібно
+
+- `file_cache`, `match_cache`, `fingerprint`, `sound_match` — кеш. Його можна стерти, програма порахує все знову.
+- `plan`, `plan_item`, `plan_key` — поточний план. Після збою за ним завершується застосування.
+- `managed_file` — файли, які розклала програма, і справжній альбом тих, що лежать у Singles.
+- `operation`, `change`, `picture`, `change_picture` — журнал для скасування. Однакові картинки альбому зберігаються один раз.
+
+База відкривається з перевіркою зовнішніх ключів. Нова версія схеми додається до `MIGRATIONS` у `opentagger/db/app.py`, а базу від новішої програми стара версія не відкриває.

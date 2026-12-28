@@ -23,22 +23,28 @@ from opentagger.matching.versions import song_key
 _READ_COLUMNS = (
     "id, track, hint, managed, tags, match, candidate, action, target, origin, cover, problem"
 )
-_COLUMNS = [
-    *_READ_COLUMNS.split(", "),
-    *(
-        "path",
-        "path_key",
-        "folder",
-        "status",
-        "changed",
-        "title_key",
-        "artist_key",
-        "album_key",
-        "place",
-    ),
-    *("recording_id", "target_key"),
+_COLUMNS = [*_READ_COLUMNS.split(", "), "path"]
+_KEYS = [
+    *("item", "path_key", "folder", "status", "changed", "title_key", "artist_key"),
+    *("album_key", "place", "recording_id", "target_key"),
 ]
-_READ = f"SELECT {_READ_COLUMNS} FROM plan_item"
+_READ = f"SELECT {_READ_COLUMNS} FROM plan_row"
+
+
+def _upsert(table: str, columns: Sequence[str], source: str) -> str:
+    key, *rest = columns
+    updates = ", ".join(f"{name} = excluded.{name}" for name in rest)
+    return (
+        f"INSERT INTO {table} ({', '.join(columns)}) {source}"
+        f" ON CONFLICT ({key}) DO UPDATE SET {updates}"
+    )
+
+
+_SAVE_ITEM = _upsert("plan_item", _COLUMNS, f"VALUES ({', '.join('?' * len(_COLUMNS))})")
+# Номер нового рядка знає лише база, тому ключі прив'язуються за шляхом.
+_SAVE_KEYS = _upsert(
+    "plan_key", _KEYS, f"SELECT id{', ?' * (len(_KEYS) - 1)} FROM plan_item WHERE path = ?"
+)
 _BATCH = 500
 
 
@@ -55,27 +61,23 @@ class PlanStore:
 
     def start(self, root: Path) -> None:
         """Почати новий план замість попереднього."""
+        self.clear()
         self._db.execute("BEGIN")
-        self._db.execute("DELETE FROM plan_item")
         self._db.execute("REPLACE INTO plan VALUES (1, ?)", (str(root),))
         self._db.execute("COMMIT")
 
     def clear(self) -> None:
+        self._db.execute("DELETE FROM plan_key")
         self._db.execute("DELETE FROM plan_item")
 
     # Запис
 
     def save(self, items: Iterable[PlannedChange]) -> None:
         """Додати нові рядки (id = 0) або оновити наявні."""
-        rows = [_row(item) for item in items]
-        updates = ", ".join(f"{name} = excluded.{name}" for name in _COLUMNS[1:])
+        items = list(items)
         self._db.execute("BEGIN")
-        self._db.executemany(
-            f"INSERT INTO plan_item ({', '.join(_COLUMNS)})"
-            f" VALUES ({', '.join('?' * len(_COLUMNS))})"
-            f" ON CONFLICT (id) DO UPDATE SET {updates}",
-            rows,
-        )
+        self._db.executemany(_SAVE_ITEM, map(_row, items))
+        self._db.executemany(_SAVE_KEYS, map(_keys, items))
         self._db.execute("COMMIT")
 
     def remember_analysis(self, item_id: int | None = None) -> None:
@@ -99,10 +101,11 @@ class PlanStore:
                 item.candidate = candidate_from(base[item.id][2])
             self.save(items)
         self._db.execute(
-            "UPDATE plan_item SET action = ?, target = NULL, target_key = NULL, origin = NULL,"
-            " cover = '', problem = CASE problem WHEN ? THEN problem END",
+            "UPDATE plan_item SET action = ?, target = NULL, origin = NULL, cover = '',"
+            " problem = CASE problem WHEN ? THEN problem END",
             (Action.ARRANGE, Problem.UNREADABLE),
         )
+        self._db.execute("UPDATE plan_key SET target_key = NULL")
 
     # Читання
 
@@ -133,7 +136,7 @@ class PlanStore:
         groups: list[list[int]] = []
         folder = None
         for item_id, name in self._db.execute(
-            "SELECT id, folder FROM plan_item WHERE problem IS NULL ORDER BY folder, id"
+            "SELECT id, folder FROM plan_row WHERE problem IS NULL ORDER BY folder, id"
         ):
             if name != folder or len(groups[-1]) >= size:
                 groups.append([])
@@ -143,15 +146,13 @@ class PlanStore:
 
     def count(self, where: str = "all") -> int:
         clause = _FILTERS[where]
-        count: int = self._db.execute(f"SELECT count(*) FROM plan_item WHERE {clause}").fetchone()[
-            0
-        ]
+        count: int = self._db.execute(f"SELECT count(*) FROM plan_row WHERE {clause}").fetchone()[0]
         return count
 
     def ids(self, where: str = "all") -> list[int]:
         """Номери рядків для фільтра, за порядком шляхів."""
         clause = _FILTERS[where]
-        rows = self._db.execute(f"SELECT id FROM plan_item WHERE {clause} ORDER BY id")
+        rows = self._db.execute(f"SELECT id FROM plan_row WHERE {clause} ORDER BY id")
         return [row[0] for row in rows]
 
     # Запити для дублікатів і Singles
@@ -160,7 +161,7 @@ class PlanStore:
         """Скільки різних треків кожного альбому є в бібліотеці. Копії рахуються за один."""
         rows = self._db.execute(
             "SELECT album_key, count(DISTINCT CASE place % 10000 WHEN 0 THEN -id ELSE place END)"
-            " FROM plan_item WHERE album_key IN (SELECT value FROM json_each(?))"
+            " FROM plan_row WHERE album_key IN (SELECT value FROM json_each(?))"
             " AND action <> 'duplicate' GROUP BY album_key",
             (json.dumps(list(keys)),),
         )
@@ -176,7 +177,7 @@ class PlanStore:
 
     def _groups(self, columns: str) -> list[list[int]]:
         rows = self._db.execute(
-            "SELECT group_concat(id) FROM plan_item WHERE status = 'sure' AND action = 'arrange'"
+            "SELECT group_concat(id) FROM plan_row WHERE status = 'sure' AND action = 'arrange'"
             f" GROUP BY {columns} HAVING count(*) > 1 ORDER BY min(id)"
         )
         return [sorted(map(int, row[0].split(","))) for row in rows]
@@ -186,7 +187,7 @@ class PlanStore:
     def shared_targets(self) -> list[list[int]]:
         """Групи рядків, що претендують на одне ім'я."""
         rows = self._db.execute(
-            "SELECT group_concat(id) FROM plan_item WHERE target_key IS NOT NULL"
+            "SELECT group_concat(id) FROM plan_row WHERE target_key IS NOT NULL"
             " AND problem IS NULL GROUP BY target_key HAVING count(*) > 1"
         )
         return [sorted(map(int, row[0].split(","))) for row in rows]
@@ -194,7 +195,7 @@ class PlanStore:
     def leaving(self, path_keys: Iterable[str]) -> set[str]:
         """Які з цих шляхів звільняться, бо файл звідти переїде."""
         rows = self._db.execute(
-            "SELECT path_key FROM plan_item WHERE path_key IN (SELECT value FROM json_each(?))"
+            "SELECT path_key FROM plan_row WHERE path_key IN (SELECT value FROM json_each(?))"
             " AND changed AND target_key <> path_key",
             (json.dumps(list(path_keys)),),
         )
@@ -204,7 +205,7 @@ class PlanStore:
         """Виконавці альбому, записані зараз у файлах папки та її підпапок."""
         rows = self._db.execute(
             "SELECT DISTINCT coalesce(json_extract(track, '$.tags.albumartist'), '')"
-            " FROM plan_item WHERE folder = ?1 OR substr(folder, 1, length(?2)) = ?2",
+            " FROM plan_row WHERE folder = ?1 OR substr(folder, 1, length(?2)) = ?2",
             (str(folder), str(folder) + os.sep),
         )
         return {row[0] for row in rows}
@@ -250,7 +251,6 @@ def album_key(item: PlannedChange) -> str:
 
 
 def _row(item: PlannedChange) -> tuple[Any, ...]:
-    known = _known_tags(item)
     return (
         item.id or None,
         to_json(item.track),
@@ -265,6 +265,12 @@ def _row(item: PlannedChange) -> tuple[Any, ...]:
         item.cover,
         item.problem,
         str(item.track.path),
+    )
+
+
+def _keys(item: PlannedChange) -> tuple[Any, ...]:
+    known = _known_tags(item)
+    return (
         target_key(item.track.path),
         str(item.track.path.parent),
         item.status,
@@ -275,6 +281,7 @@ def _row(item: PlannedChange) -> tuple[Any, ...]:
         known.disc * 10_000 + known.track,
         known.recording_id,
         target_key(item.target) if item.target else None,
+        str(item.track.path),
     )
 
 
