@@ -32,7 +32,9 @@ class JobControl:
             self.warnings.append(message)
 
     def checkpoint(self) -> None:
-        self._running.wait()
+        # Зупинка сильніша за паузу, у якому б порядку їх не натиснули.
+        while not self._cancelled.is_set() and not self._running.wait(0.2):
+            pass
         if self._cancelled.is_set():
             raise Cancelled
 

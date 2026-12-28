@@ -35,6 +35,13 @@ class PlanModel(QAbstractTableModel):
         self._page.cache_clear()
         self.endResetModel()
 
+    def clear(self) -> None:
+        """Сховати рядки, поки фонова операція переписує план."""
+        self.beginResetModel()
+        self._ids = []
+        self._page.cache_clear()
+        self.endResetModel()
+
     def item(self, row: int) -> PlannedChange:
         return self._page(row // _PAGE)[row % _PAGE]
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, Qt
@@ -162,6 +163,17 @@ class MainWindow(QMainWindow):
         for number, name in enumerate(_WINDOW_FILTERS):
             count = self._app.plan.count(name)
             self.filters.button(number).setText(f"{FILTER_NAMES[name].capitalize()} {count}")
+        self._update_controls()
+        row = self.model.row_of(keep_item) if keep_item else -1
+        # Вирішений трек зникає з фільтра «сумнівні» — тоді відкривається наступний.
+        if row < 0 and keep_item:
+            row = min(previous, self.model.rowCount() - 1)
+        if row >= 0:
+            self.table.selectRow(row)
+        else:
+            self.details.show_item(None)
+
+    def _update_controls(self) -> None:
         changed = self._app.plan.count("changed")
         self.counter.setText(UI["will_change"].format(count=changed))
         root = self._app.plan.root
@@ -175,14 +187,8 @@ class MainWindow(QMainWindow):
             self.details,
         ):  # fmt: skip
             widget.setEnabled(idle)
-        row = self.model.row_of(keep_item) if keep_item else -1
-        # Вирішений трек зникає з фільтра «сумнівні» — тоді відкривається наступний.
-        if row < 0 and keep_item:
-            row = min(previous, self.model.rowCount() - 1)
-        if row >= 0:
-            self.table.selectRow(row)
-        else:
-            self.details.show_item(None)
+        for button in self.filters.buttons():
+            button.setEnabled(idle)
 
     def _last_applied(self) -> Operation | None:
         applied = (o for o in self._app.history() if o.state is OperationState.APPLIED)
@@ -199,11 +205,14 @@ class MainWindow(QMainWindow):
     def _run(self, work: Work, then: Callable[..., None]) -> None:
         self._then = then
         self.message.clear()
+        if not self._kept_row:
+            self.model.clear()
+            self.details.show_item(None)
         self.jobs.start(work)
         self.bar.setRange(0, 0)
         self.bar.show()
         self.stop.show()
-        self.refresh()
+        self._update_controls()
 
     def _show_progress(self, stage: str, done: int, total: int) -> None:
         self.message.setText(stage_text(stage) + (f": {done}" if done else ""))
@@ -297,12 +306,14 @@ class MainWindow(QMainWindow):
 
     def _open_settings(self) -> None:
         dialog = SettingsDialog(self._app.settings, self._app.music_path, self)
-        if dialog.exec() and dialog.settings != self._app.settings:
-            self._app.save_settings(dialog.settings)
-            self.apply_theme()
-            # План складено за старими правилами.
-            if self._app.plan.count():
-                self._rescan()
+        if not dialog.exec():
+            return
+        old, new = self._app.settings, dialog.settings
+        self._app.save_settings(new)
+        self.apply_theme()
+        # План складено за старими правилами; сама лише тема на нього не впливає.
+        if replace(old, theme=new.theme) != new and self._app.plan.count():
+            self._rescan()
 
     def _open_history(self) -> None:
         dialog = HistoryDialog(self._app.history(), self)

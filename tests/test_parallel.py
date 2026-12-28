@@ -44,3 +44,11 @@ def test_cancel_wakes_paused_job() -> None:
     control.cancel()
     thread.join(2)
     assert stopped.is_set()
+
+
+def test_cancel_beats_pause() -> None:
+    control = JobControl()
+    control.cancel()
+    control.pause()
+    with pytest.raises(Cancelled):
+        control.checkpoint()

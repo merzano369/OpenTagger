@@ -25,6 +25,19 @@ from opentagger.files.naming import FIELDS, PRESETS, preview_name
 from opentagger.texts import GENRE_MODES, SETTINGS, THEMES
 
 
+class _Choice(QComboBox):
+    """Список, що пам'ятає самі значення: Qt перетворив би enum на звичайний рядок."""
+
+    def __init__(self, options: dict[Any, str], current: Any) -> None:
+        super().__init__()
+        self._values = list(options)
+        self.addItems(list(options.values()))
+        self.setCurrentIndex(self._values.index(current))
+
+    def value(self) -> Any:
+        return self._values[self.currentIndex()]
+
+
 class SettingsDialog(QDialog):
     """Після `exec()` нові значення лежать у `settings`."""
 
@@ -35,7 +48,7 @@ class SettingsDialog(QDialog):
         self.settings = settings
         s = settings
 
-        self.genre_mode = _choice(GENRE_MODES, s.genre_mode)
+        self.genre_mode = _Choice(GENRE_MODES, s.genre_mode)
         self.duplicates = _check("duplicates", s.duplicates)
         self.single_releases = _check("single_releases", s.single_releases)
         self.lonely_tracks = _check("lonely_tracks", s.lonely_tracks)
@@ -43,7 +56,7 @@ class SettingsDialog(QDialog):
         self.split_singles = _check("split_singles", s.split_singles)
         self.covers = _check("covers", s.covers)
         self.covers_replace = _check("covers_replace", s.covers_replace)
-        self.cover_size = _choice({size: str(size) for size in COVER_SIZES}, s.cover_size)
+        self.cover_size = _Choice({size: str(size) for size in COVER_SIZES}, s.cover_size)
         self.template = QLineEdit(s.template)
         self.presets = QComboBox()
         self.presets.addItems(PRESETS)
@@ -58,7 +71,7 @@ class SettingsDialog(QDialog):
         self.music_db = QLineEdit(s.music_db, placeholderText=str(music_path))
         self.workers = QSpinBox(minimum=1, maximum=256, value=s.workers)
         self.slow_disk = _check("slow_disk", s.slow_disk)
-        self.theme = _choice(THEMES, s.theme)
+        self.theme = _Choice(THEMES, s.theme)
 
         fields = QLabel(SETTINGS["fields"].format(names=", ".join(FIELDS)), wordWrap=True)
         key_link = QLabel(SETTINGS["acoustid_link"], openExternalLinks=True)
@@ -130,8 +143,6 @@ class SettingsDialog(QDialog):
             widget = getattr(self, name)
             if isinstance(widget, QCheckBox):
                 values[name] = widget.isChecked()
-            elif isinstance(widget, QComboBox):
-                values[name] = widget.currentData()
             elif isinstance(widget, QLineEdit):
                 values[name] = widget.text().strip()
             else:
@@ -159,11 +170,3 @@ def _check(name: str, value: bool) -> QCheckBox:
 
 def _number(value: float, maximum: float) -> QDoubleSpinBox:
     return QDoubleSpinBox(minimum=0, maximum=maximum, decimals=1, value=value)
-
-
-def _choice(options: dict[Any, str], current: Any) -> QComboBox:
-    box = QComboBox()
-    for value, label in options.items():
-        box.addItem(label, value)
-    box.setCurrentIndex(list(options).index(current))
-    return box
