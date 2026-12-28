@@ -12,7 +12,7 @@ from opentagger.core.models import Action, PlannedChange, Tags, is_move
 from opentagger.db.journal import Change, ChangeState, Journal, OperationState, Placement
 from opentagger.db.managed import ManagedFiles
 from opentagger.db.plan import PlanStore
-from opentagger.files.operations import move, occupied, rewrite, temp_path
+from opentagger.files.operations import move, occupied, rewrite, temp_path, two_names
 from opentagger.files.paths import exists, free_path, io_path
 from opentagger.library.scan import duplicates_dir
 from opentagger.library.tags import (
@@ -275,6 +275,8 @@ def _revert(change: Change) -> None:
     interrupted = change.state is ChangeState.PENDING
     if interrupted:
         io_path(temp_path(source)).unlink(missing_ok=True)
+        if two_names(source, target):
+            io_path(target).unlink()
     moved = exists(target) and not (interrupted and exists(source) and source != target)
     here = target if moved else source
     if not exists(here):

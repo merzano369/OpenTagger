@@ -58,7 +58,9 @@ def app(music_path: Path, home: Path, sound: FakeAcoustId) -> Iterator[OpenTagge
         limiter=RateLimiter(1e6),
         fingerprinter=sound.fingerprint,
     ) as service:
-        settings = replace(service.settings, music_db=str(music_path), acoustid_key="key")
+        settings = replace(
+            service.settings, music_db=str(music_path), acoustid_key="key", covers=False
+        )
         service.save_settings(settings)
         yield service
 

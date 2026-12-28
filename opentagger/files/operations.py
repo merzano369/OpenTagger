@@ -13,6 +13,8 @@ from opentagger.files.paths import exists, io_path
 from opentagger.library.scan import TEMP_PREFIX
 
 _OTHER_DEVICE = {errno.EXDEV, 17}  # 17 — код помилки Windows ERROR_NOT_SAME_DEVICE
+# У Windows перейменування відмовляє, якщо місце зайняте, а в POSIX мовчки затирає ціль.
+_RENAME_IS_SAFE = os.name == "nt"
 _NO_HARD_LINKS = {errno.EPERM, errno.ENOTSUP, errno.EMLINK, errno.ENOSYS}
 
 
@@ -23,6 +25,12 @@ def temp_path(path: Path) -> Path:
 
 def same_file(one: Path, two: Path) -> bool:
     return exists(one) and exists(two) and io_path(one).samefile(io_path(two))
+
+
+def two_names(one: Path, two: Path) -> bool:
+    """Файл під двома іменами: збій стався між новим посиланням і видаленням старого імені."""
+    # Імена, що різняться лише регістром, можуть бути одним записом у папці.
+    return str(one).casefold() != str(two).casefold() and same_file(one, two)
 
 
 def occupied(target: Path, source: Path) -> bool:
@@ -57,13 +65,12 @@ def move(source: Path, target: Path) -> None:
 
 
 def _rename(source: Path, target: Path) -> None:
-    if same_file(source, target) and str(source).casefold() != str(target).casefold():
-        source.unlink()  # Збій стався між створенням посилання й видаленням старого імені.
+    if two_names(source, target):
+        source.unlink()
         return
-    if os.name == "nt" or same_file(source, target):
-        source.rename(target)  # У Windows відмовляє, якщо місце зайняте.
+    if _RENAME_IS_SAFE or same_file(source, target):
+        source.rename(target)
         return
-    # У POSIX rename мовчки затирає ціль, а жорстке посилання — ні.
     try:
         os.link(source, target)
     except OSError as error:

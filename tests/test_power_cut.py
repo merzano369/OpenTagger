@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -105,21 +106,29 @@ def _with_cut(library: Library, cut_at: int, act: Callable[[], object]) -> list[
 
 def _songs_on_disk(library: Library) -> int:
     folders = (library.root, library.root.with_name("Музика_дублікати"))
-    return sum(
-        1
+    # Посеред перенесення файл може мати два імені, але це один файл.
+    files = {
+        path.stat().st_ino
         for folder in folders
         for path in folder.rglob("*.*")
         if path.is_file() and not path.name.startswith(".opentagger-")
-    )
+    }
+    return len(files)
 
 
+@pytest.mark.parametrize("safe_rename", [True, False])
 @pytest.mark.parametrize("finish", ["resume", "undo"])
 def test_cut_before_every_step_of_apply(
     library: Library,
     prepared: Callable[[], None],
     monkeypatch: pytest.MonkeyPatch,
     finish: str,
+    safe_rename: bool,
 ) -> None:
+    """`safe_rename=False` — шлях через жорсткі посилання, яким програма йде в Linux."""
+    if safe_rename and os.name != "nt":
+        pytest.skip("rename у POSIX затирає ціль")
+    monkeypatch.setattr(operations, "_RENAME_IS_SAFE", safe_rename)
     monkeypatch.setattr(apply_module, "_CHUNK", 2)
     prepared()
     before = _state(library)
@@ -145,7 +154,16 @@ def test_cut_before_every_step_of_apply(
         assert library.app.interrupted() is None, where
 
 
-def test_cut_before_every_step_of_undo(library: Library, prepared: Callable[[], None]) -> None:
+@pytest.mark.parametrize("safe_rename", [True, False])
+def test_cut_before_every_step_of_undo(
+    library: Library,
+    prepared: Callable[[], None],
+    monkeypatch: pytest.MonkeyPatch,
+    safe_rename: bool,
+) -> None:
+    if safe_rename and os.name != "nt":
+        pytest.skip("rename у POSIX затирає ціль")
+    monkeypatch.setattr(operations, "_RENAME_IS_SAFE", safe_rename)
     prepared()
     before = _state(library)
 

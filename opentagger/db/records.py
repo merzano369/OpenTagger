@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import fields, is_dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -15,11 +16,15 @@ def to_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, default=_encode)
 
 
+@cache
+def _defaults(kind: Any) -> tuple[tuple[str, Any], ...]:
+    """Поля dataclass і їхні стандартні значення; для інших типів порожньо."""
+    return tuple((f.name, f.default) for f in fields(kind)) if is_dataclass(kind) else ()
+
+
 def _encode(value: Any) -> Any:
-    if is_dataclass(value):
-        return {
-            f.name: item for f in fields(value) if (item := getattr(value, f.name)) != f.default
-        }
+    if known := _defaults(type(value)):
+        return {name: item for name, default in known if (item := getattr(value, name)) != default}
     if isinstance(value, Path):
         return str(value)
     raise TypeError(type(value).__name__)

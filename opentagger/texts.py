@@ -25,6 +25,7 @@ STAGES = {
     "duplicates": "Дублікати",
     "singles": "Singles",
     "naming": "Нові імена",
+    "covers": "Обкладинки",
     "apply": "Застосування",
     "apply:retry": "Завершення",
 }

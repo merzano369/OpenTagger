@@ -54,7 +54,9 @@ def app(music_path: Path, home: Path) -> Iterator[OpenTagger]:
         raise httpx.ConnectError("у тестах мережі нема")
 
     with OpenTagger(transport=httpx.MockTransport(refuse)) as service:
-        service.save_settings(replace(service.settings, music_db=str(music_path), workers=2))
+        service.save_settings(
+            replace(service.settings, music_db=str(music_path), workers=2, covers=False)
+        )
         yield service
 
 

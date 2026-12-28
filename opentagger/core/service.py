@@ -23,6 +23,7 @@ from opentagger.db.music import MusicDb, MusicDbInfo
 from opentagger.db.plan import PlanStore
 from opentagger.files.apply import Applier, Report
 from opentagger.files.naming import NamingStep
+from opentagger.library.covers import CoverArtArchive, CoverStep
 from opentagger.library.duplicates import DuplicatesStep
 from opentagger.library.genre import GenreStep
 from opentagger.library.scan import ScanStep
@@ -32,6 +33,7 @@ from opentagger.matching.recognize import RecognizeStep, accept
 from opentagger.matching.verify import Fingerprinter, VerifyStep
 from opentagger.texts import UI
 
+_COVERS_PER_SECOND = 1
 _TIMEOUT = httpx.Timeout(20, connect=10)
 
 
@@ -133,6 +135,11 @@ class OpenTagger:
         if s.single_releases or s.lonely_tracks:
             steps.append(SinglesStep(root, s))
         steps.append(NamingStep(root, s))
+        if s.covers:
+            archive = CoverArtArchive(
+                client, self.home / "covers", s.cover_size, RateLimiter(_COVERS_PER_SECOND)
+            )
+            steps.append(CoverStep(archive, s.covers_replace))
         return Pipeline(self.plan, steps)
 
     def sound_problem(self) -> str:

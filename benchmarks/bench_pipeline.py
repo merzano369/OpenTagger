@@ -97,7 +97,8 @@ def bench(tracks: int, music: Path, workers: list[int], apply: bool) -> None:
     for count in workers:
         shutil.rmtree(home, ignore_errors=True)
         with OpenTagger(home) as app:
-            app.save_settings(replace(app.settings, music_db=str(music.absolute()), workers=count))
+            settings = replace(app.settings, workers=count, covers=False)
+            app.save_settings(replace(settings, music_db=str(music.absolute())))
             total, memory, steps = timed_scan(app, root)
             detail = ", ".join(f"{name} {spent:.1f}" for name, spent in steps.items())
             print(

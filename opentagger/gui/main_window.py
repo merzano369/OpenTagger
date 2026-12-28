@@ -57,6 +57,7 @@ class MainWindow(QMainWindow):
         self._open_app = open_app
         self._then: Callable[[object], None] = lambda _: None
         self._kept_row = 0
+        self._warnings: list[str] = []
         self.jobs = JobRunner(open_app, self)
         self.setWindowTitle(APP_NAME)
         self.setAcceptDrops(True)
@@ -99,7 +100,7 @@ class MainWindow(QMainWindow):
         self.table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setStretchLastSection(True)
-        for column, width in enumerate((120, 260, 300, 160)):
+        for column, width in enumerate((110, 210, 260, 130)):
             self.table.setColumnWidth(column, width)
         self.details = DetailsPanel(self._search)
         splitter = QSplitter()
@@ -143,7 +144,7 @@ class MainWindow(QMainWindow):
         self.stop.clicked.connect(lambda: self.jobs.control.cancel())
         self.jobs.progress.connect(self._show_progress)
         self.jobs.succeeded.connect(lambda result: self._then(result))
-        self.jobs.warned.connect(self.message.setText)
+        self.jobs.warned.connect(self._warnings.append)
         self.jobs.failed.connect(self._show_error)
         self.jobs.cancelled.connect(lambda: self.message.setText(UI["stopped"]))
         self.jobs.finished.connect(self._job_finished)
@@ -205,6 +206,7 @@ class MainWindow(QMainWindow):
     def _run(self, work: Work, then: Callable[..., None]) -> None:
         self._then = then
         self.message.clear()
+        self._warnings.clear()
         if not self._kept_row:
             self.model.clear()
             self.details.show_item(None)
@@ -245,7 +247,8 @@ class MainWindow(QMainWindow):
         self._run(lambda app, control: app.scan(root, control), lambda _: self._scanned())
 
     def _scanned(self) -> None:
-        self.message.setText(self._app.sound_problem() or UI["ready"])
+        problems = dict.fromkeys([self._app.sound_problem(), *self._warnings])
+        self.message.setText(" ".join(filter(None, problems)) or UI["ready"])
 
     def _search(self, text: str) -> Sequence[Candidate]:
         try:
