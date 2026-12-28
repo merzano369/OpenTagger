@@ -38,6 +38,7 @@ from opentagger.gui.jobs import JobRunner, Work
 from opentagger.gui.settings_dialog import SettingsDialog
 from opentagger.gui.setup_dialog import SetupDialog
 from opentagger.gui.table import PlanModel
+from opentagger.gui.welcome_dialog import WelcomeDialog
 from opentagger.texts import FILTER_NAMES, UI, stage_text
 
 _WINDOW_FILTERS = ("all", "sure", "doubt", "missing", "duplicates", "singles", "problems")
@@ -71,11 +72,12 @@ class MainWindow(QMainWindow):
         self.settings_button = QPushButton(UI["settings"])
         self.history_button = QPushButton(UI["history"])
         self.database_button = QPushButton(UI["database"])
+        self.help_button = QPushButton(UI["help"])
         top = QHBoxLayout()
         top.addWidget(self.folder, 1)
         for button in (
             self.choose_folder, self.rescan, self.history_button, self.database_button,
-            self.settings_button,
+            self.settings_button, self.help_button,
         ):  # fmt: skip
             top.addWidget(button)
 
@@ -135,6 +137,7 @@ class MainWindow(QMainWindow):
         self.settings_button.clicked.connect(self._open_settings)
         self.history_button.clicked.connect(self._open_history)
         self.database_button.clicked.connect(self.open_setup)
+        self.help_button.clicked.connect(lambda: WelcomeDialog(False, self).exec())
         self.filters.idClicked.connect(lambda _: self.refresh())
         self.table.selectionModel().currentRowChanged.connect(self._select)
         self.details.accepted.connect(self._accept)
@@ -302,6 +305,11 @@ class MainWindow(QMainWindow):
         box.exec()
 
     # Вікна
+
+    def welcome(self) -> None:
+        """Поки нема бази, програма ще не готова: пояснити, що це, і перейти до бази."""
+        if not self._app.music_path.exists() and WelcomeDialog(True, self).exec():
+            self.open_setup()
 
     def open_setup(self) -> None:
         SetupDialog(self._app, self._open_app, self).exec()

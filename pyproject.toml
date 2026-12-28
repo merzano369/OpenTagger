@@ -30,6 +30,9 @@ opentagger-gui = "opentagger.gui.app:main"
 [tool.setuptools.packages.find]
 include = ["opentagger*"]
 
+[tool.setuptools.package-data]
+"opentagger.gui" = ["icon.ico"]
+
 [tool.setuptools.dynamic]
 version = { attr = "opentagger.__version__" }
 

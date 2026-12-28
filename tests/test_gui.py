@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDragEnterEvent, QDropEvent, QGuiApplication
+from PySide6.QtGui import QDragEnterEvent, QDropEvent, QGuiApplication, QIcon
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 from pytestqt.qtbot import QtBot
 
@@ -23,7 +23,8 @@ from opentagger.gui.main_window import MainWindow
 from opentagger.gui.settings_dialog import SettingsDialog
 from opentagger.gui.setup_dialog import SetupDialog
 from opentagger.gui.table import PlanModel
-from opentagger.texts import SETUP, UI
+from opentagger.gui.welcome_dialog import ICON, WelcomeDialog
+from opentagger.texts import SETUP, UI, WELCOME
 from tests.library import Library
 from tests.test_apply import PowerCut
 
@@ -337,6 +338,30 @@ def test_first_run_builds_database(
     assert app.music_info().recordings > 0
 
 
+def test_welcome_leads_to_database_once(
+    window: MainWindow, app: OpenTagger, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shown: list[str] = []
+
+    def answer(dialog: WelcomeDialog) -> int:
+        shown.append(dialog.next.text())
+        dialog.next.click()
+        return dialog.result()
+
+    monkeypatch.setattr(WelcomeDialog, "exec", answer)
+    monkeypatch.setattr(SetupDialog, "exec", lambda _: shown.append("база"))
+    # База вже є: вітання не заважає, але довідка під рукою.
+    window.welcome()
+    assert shown == []
+    window.help_button.click()
+    assert shown == [WELCOME["close"]]
+
+    app.save_settings(replace(app.settings, music_db=str(tmp_path / "нема.db")))
+    window.welcome()
+    assert shown[1:] == [WELCOME["to_database"], "база"]
+    assert not QIcon(str(ICON)).isNull()
+
+
 def test_cancelled_build(
     qtbot: QtBot, app: OpenTagger, open_app: Callable[[], OpenTagger], dump_file: Path
 ) -> None:
@@ -387,16 +412,17 @@ def test_jobs_do_not_overlap(qtbot: QtBot, open_app: Callable[[], OpenTagger]) -
 
 
 def test_program_starts(qtbot: QtBot, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Точка входу: створюється вікно, а без бази відкривається перший запуск."""
+    """Точка входу: створюється вікно, а без бази — вітання й перший запуск."""
     opened: list[str] = []
     monkeypatch.setattr(gui_app, "QApplication", lambda _: QGuiApplication.instance())
+    monkeypatch.setattr(WelcomeDialog, "exec", lambda _: not opened.append("welcome"))
     monkeypatch.setattr(SetupDialog, "exec", lambda _: opened.append("setup"))
 
     def spin() -> int:
-        qtbot.waitUntil(lambda: bool(opened))
+        qtbot.waitUntil(lambda: "setup" in opened)
         return 0
 
     monkeypatch.setattr(QGuiApplication.instance(), "exec", spin, raising=False)
     assert gui_app.main() == 0
-    assert opened == ["setup"]
+    assert opened == ["welcome", "setup"]
     assert (home / "app.db").exists()

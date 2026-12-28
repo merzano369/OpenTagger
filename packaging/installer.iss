@@ -17,6 +17,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\LICENSE
 OutputDir=..\dist
 OutputBaseFilename=OpenTagger-{#Version}-setup
+SetupIconFile=..\opentagger\gui\icon.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

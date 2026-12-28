@@ -6,12 +6,14 @@ import multiprocessing
 import sys
 
 from PySide6.QtCore import QLibraryInfo, QTimer, QTranslator
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from opentagger import APP_NAME, __version__
 from opentagger.core.service import OpenTagger
 from opentagger.db.app import NewerDatabaseError
 from opentagger.gui.main_window import MainWindow
+from opentagger.gui.welcome_dialog import ICON
 from opentagger.matching.acoustid import RateLimiter
 
 
@@ -20,6 +22,7 @@ def main() -> int:
     application = QApplication(sys.argv)
     application.setApplicationName(APP_NAME)
     application.setApplicationVersion(__version__)
+    application.setWindowIcon(QIcon(str(ICON)))
     # Стандартні кнопки «Так» і «Скасувати» перекладає сам Qt.
     translator = QTranslator(application)
     if translator.load("qtbase_uk", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
@@ -38,8 +41,7 @@ def main() -> int:
         window = MainWindow(app, open_app)
         window.show()
         QTimer.singleShot(0, window.offer_recovery)
-        if not app.music_path.exists():
-            QTimer.singleShot(0, window.open_setup)
+        QTimer.singleShot(0, window.welcome)
         return application.exec()
 
 
