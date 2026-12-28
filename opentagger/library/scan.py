@@ -14,6 +14,7 @@ from opentagger.core.pipeline import Phase
 from opentagger.db.caches import FileCache
 from opentagger.db.managed import ManagedFiles
 from opentagger.db.plan import PlanStore
+from opentagger.files.paths import io_path, unlimited
 from opentagger.library.singles import forget_singles, restore_origin
 from opentagger.library.tags import read_track
 from opentagger.matching.filename import complete_hint
@@ -30,8 +31,9 @@ def duplicates_dir(root: Path) -> Path:
 def audio_files(root: Path) -> Iterator[Path]:
     """Аудіофайли в сталому порядку, без папки дублікатів і тимчасових файлів."""
     skipped = duplicates_dir(root)
-    for folder, folders, files in os.walk(root):
-        here = Path(folder)
+    start = unlimited(root)
+    for folder, folders, files in os.walk(start):
+        here = root / Path(folder).relative_to(start)
         folders[:] = sorted(name for name in folders if here / name != skipped)
         for name in sorted(files):
             if Path(name).suffix.lower() in AUDIO_SUFFIXES and not name.startswith(TEMP_PREFIX):
@@ -87,7 +89,7 @@ class ScanStep:
 def _stat(path: Path) -> tuple[Path, int, int] | None:
     """None, якщо файл зник під час сканування."""
     try:
-        stat = path.stat()
+        stat = io_path(path).stat()
     except OSError:
         return None
     return path, stat.st_size, stat.st_mtime_ns

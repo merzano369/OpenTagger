@@ -8,3 +8,5 @@ build/
 dist/
 packaging/bin/
 bench-data/
+# Особисті скрипти користувача: еталон для звірки, не для публікації
+reference/

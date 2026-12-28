@@ -22,6 +22,7 @@ from mutagen.mp3 import MP3
 from mutagen.mp4 import MP4, AtomDataType, MP4Cover, MP4FreeForm
 
 from opentagger.core.models import Tags, Track
+from opentagger.files.paths import io_path
 
 _JOIN = "; "
 _ID3_FRAMES = {
@@ -68,7 +69,7 @@ class Snapshot:
 
 def read_track(path: Path) -> Track:
     """Прочитати теги й властивості звуку. Нечитабельний файл повертається з `error`."""
-    stat = path.stat()
+    stat = io_path(path).stat()
     track = Track(path, stat.st_size, stat.st_mtime_ns)
     try:
         audio = _open(path)
@@ -158,7 +159,7 @@ def restore_snapshot(path: Path, snapshot: Snapshot) -> None:
 
 def _open(path: Path) -> Any:
     try:
-        audio = mutagen.File(path)
+        audio = mutagen.File(io_path(path))
     except (mutagen.MutagenError, ValueError, IndexError, KeyError) as error:
         raise TagError(str(error)) from error
     if type(audio).__name__ not in _FORMATS:
@@ -276,7 +277,7 @@ def _dump_id3(path: Path, tags: ID3 | None) -> tuple[dict[str, Any], list[bytes]
 
 def _id3_bytes(path: Path) -> tuple[bytes, bytes]:
     """Початковий блок ID3v2 і кінцевий ID3v1."""
-    with path.open("rb") as file:
+    with io_path(path).open("rb") as file:
         start = file.read(10)
         header = b""
         if start[:3] == b"ID3":

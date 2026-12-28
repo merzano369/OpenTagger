@@ -7,7 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from opentagger.core.models import Tags
+from rapidfuzz import fuzz
+
+from opentagger.core.models import Candidate, Match, PlannedChange, Reason, Status, Tags
+from opentagger.matching.normalize import normalize
 
 _COPY_MARK = re.compile(r"\s*\(\d{1,2}\)$")
 _NUMBER = re.compile(r"^(?:(?P<disc>\d)[-.])?(?P<track>\d{1,3})(?:\s*[-._)]\s*|\s+)(?=\S)")
@@ -19,6 +22,8 @@ _JUNK_NAMES = {
     "unknown artist", "unknown album", "unknown title", "unknown", "невідомий виконавець",
     "невідомий альбом", "неизвестный исполнитель", "неизвестный альбом",
 }  # fmt: skip
+# Нижче цієї схожості це вже не помилка в написанні, а інша назва.
+_OTHER = 60
 
 
 def complete_hint(tags: Tags, relative: Path) -> Tags:
@@ -66,6 +71,35 @@ def parse_path(relative: Path) -> Tags:
         if folder_artist or _YEAR.search(name):
             album = folder_album
     return Tags(title=title, artist=artist or folder_artist, album=album, track=track, disc=disc)
+
+
+def check_file_name(item: PlannedChange, match: Match) -> Match:
+    """Сумнів, якщо «Виконавець - Назва» чи «01 - Назва» у файлі — явно інша пісня."""
+    best = match.best
+    if best is None or not _names_other_song(item.track.path, best):
+        return match
+    status = Status.DOUBT if match.status is Status.SURE else match.status
+    return replace(match, status=status, reasons=(*match.reasons, Reason.FILE_NAME))
+
+
+def _names_other_song(path: Path, best: Candidate) -> bool:
+    named = parse_path(Path(path.name))
+    # «запис», «Track 05» чи «05» нічого не кажуть про пісню.
+    if not (named.artist or named.track) or not re.search(r"[^\W\d_]", named.title):
+        return False
+    if _JUNK_TITLE.match(named.title):
+        return False
+    whole = normalize(f"{named.artist} {named.title}")
+    if _differs(best.title, whole):
+        return True
+    # Ліворуч від тире буває не лише виконавець, а й альбом.
+    people = (best.artist, best.albumartist, best.album)
+    return bool(named.artist) and all(_differs(name, whole) for name in people)
+
+
+def _differs(expected: str, whole: str) -> bool:
+    expected = normalize(expected)
+    return fuzz.ratio(expected, whole) < _OTHER and fuzz.partial_ratio(expected, whole) < _OTHER
 
 
 def _split(text: str) -> tuple[str, str]:

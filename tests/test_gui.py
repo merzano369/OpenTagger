@@ -239,6 +239,10 @@ def test_settings_dialog(qtbot: QtBot, app: OpenTagger) -> None:
     dialog.accept()
     changed = dialog.settings
     assert (changed.lonely_threshold, changed.covers, changed.acoustid_key) == (3, False, "key")
+    dialog.distrust_tags.setChecked(True)
+    assert dialog.distrust_warning.isHidden()
+    dialog.acoustid_key.clear()
+    assert not dialog.distrust_warning.isHidden()
     dialog.template.setText("{oops}")
     assert "oops" in dialog.example.text()
     dialog.accept()

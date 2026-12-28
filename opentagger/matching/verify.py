@@ -22,8 +22,9 @@ from opentagger.matching.acoustid import (
     SoundSource,
     SoundUnavailable,
 )
+from opentagger.matching.filename import check_file_name
 from opentagger.matching.recognize import accept
-from opentagger.matching.scoring import compare, doubts
+from opentagger.matching.scoring import compare, doubts, same_song
 from opentagger.matching.versions import REMASTER
 
 Fingerprinter = Callable[[Path], Fingerprint]
@@ -56,6 +57,8 @@ def judge_by_sound(
     }
     if not recordings:
         return replace(match, reasons=(*match.reasons, Reason.SOUND_UNKNOWN))
+    if match.status is Status.SURE and _sounds_like(match.candidates[0], recordings, music):
+        return replace(match, reasons=(*match.reasons, Reason.SOUND_CONFIRMED))
     confirmed = [c for c in match.candidates if c.recording_id in recordings]
     if not confirmed or _contradicts(item, confirmed[0], settings):
         return _conflict(item, recordings, music, settings)
@@ -65,6 +68,14 @@ def judge_by_sound(
     left = tuple(reason for reason in reasons if reason not in _CLEARED_BY_SOUND)
     status = Status.DOUBT if left else Status.SURE
     return Match(status, (best, *rest), (*left, Reason.SOUND_CONFIRMED))
+
+
+def _sounds_like(best: Candidate, recordings: SoundMatches, music: MusicDb) -> bool:
+    """Одна пісня має в базі кілька записів, тож MBID не мусить збігатися."""
+    if best.recording_id in recordings:
+        return True
+    ids = [number for gid in recordings for number in music.recording_by_gid(gid)]
+    return any(same_song(best, heard) for heard in music.candidates(ids))
 
 
 def _contradicts(item: PlannedChange, best: Candidate, settings: Settings) -> bool:
@@ -96,7 +107,10 @@ def _conflict(
 
 
 class VerifyStep:
-    """Крок конвеєра: відбитки рахуються паралельно, запити до AcoustID ідуть по одному."""
+    """Крок конвеєра: перевіряє сумнівні треки, а якщо тегам не довіряють — усі.
+
+    Відбитки рахуються паралельно, запити до AcoustID ідуть по одному.
+    """
 
     name = "verify"
     phase = Phase.ANALYSE
@@ -116,17 +130,20 @@ class VerifyStep:
         self._settings = settings
 
     def run(self, plan: PlanStore, control: JobControl) -> None:
-        total, done = plan.count(Status.DOUBT), 0
+        distrust = self._settings.distrust_tags
+        statuses = (Status.SURE, Status.DOUBT, Status.MISSING) if distrust else (Status.DOUBT,)
+        total, done = sum(plan.count(status) for status in statuses), 0
         workers = self._settings.read_workers
         with MusicDb(self._music) as music, ThreadPoolExecutor(workers) as pool:
-            for items in plan.batches(Status.DOUBT):
+            for items in plan.batches(*statuses):
                 prints = self._fingerprints([item.track for item in items], pool, control)
                 try:
                     for item, fingerprint in zip(items, prints, strict=True):
                         done += 1
                         control.step(self.name, done, total)
                         if fingerprint and (heard := self._listen(fingerprint)) is not None:
-                            accept(item, judge_by_sound(item, heard, music, self._settings))
+                            match = judge_by_sound(item, heard, music, self._settings)
+                            accept(item, check_file_name(item, match) if distrust else match)
                 except SoundUnavailable as error:
                     # Без мережі чи ключа сумнівні треки просто лишаються на ручний вибір.
                     plan.save(items)

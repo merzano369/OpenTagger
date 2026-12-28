@@ -117,6 +117,7 @@ class Reason(StrEnum):
     ALBUM = "album"
     CLOSE_RIVAL = "close_rival"
     MBID_CONFLICT = "mbid_conflict"
+    FILE_NAME = "file_name"
     SOUND_CONFIRMED = "sound_confirmed"
     SOUND_CONFLICT = "sound_conflict"
     SOUND_UNKNOWN = "sound_unknown"

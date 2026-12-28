@@ -68,6 +68,8 @@ class SettingsDialog(QDialog):
         self.rival_margin = _number(s.rival_margin, 100)
         self.duration_tolerance = _number(s.duration_tolerance, 60)
         self.acoustid_key = QLineEdit(s.acoustid_key)
+        self.distrust_tags = _check("distrust_tags", s.distrust_tags)
+        self.distrust_warning = QLabel(SETTINGS["distrust_warning"], wordWrap=True)
         self.music_db = QLineEdit(s.music_db, placeholderText=str(music_path))
         self.workers = QSpinBox(minimum=1, maximum=256, value=s.workers)
         self.slow_disk = _check("slow_disk", s.slow_disk)
@@ -90,7 +92,7 @@ class SettingsDialog(QDialog):
         tabs.addTab(
             self._page(
                 "sure_score", "missing_score", "rival_margin", "duration_tolerance",
-                "acoustid_key", key_link,
+                "acoustid_key", key_link, "distrust_tags", self.distrust_warning,
             ),
             SETTINGS["recognition"],
         )  # fmt: skip
@@ -111,7 +113,14 @@ class SettingsDialog(QDialog):
         self.singles_template.textChanged.connect(self._show_example)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
+        self.distrust_tags.toggled.connect(self._show_warning)
+        self.acoustid_key.textChanged.connect(self._show_warning)
         self._show_example()
+        self._show_warning()
+
+    def _show_warning(self) -> None:
+        no_key = not self.acoustid_key.text().strip()
+        self.distrust_warning.setVisible(self.distrust_tags.isChecked() and no_key)
 
     def _page(self, *rows: str | QWidget) -> QWidget:
         page = QWidget()

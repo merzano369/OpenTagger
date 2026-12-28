@@ -111,6 +111,8 @@ class OpenTagger:
         if not root.is_dir():
             raise NotADirectoryError(f"Папки нема: {root}")
         self._refuse_if_interrupted()
+        if self.settings.distrust_tags and (problem := self.sound_problem()):
+            control.warn(problem)
         with self._client() as client:
             self._pipeline(root, client).run(control)
 
@@ -134,10 +136,11 @@ class OpenTagger:
         return Pipeline(self.plan, steps)
 
     def sound_problem(self) -> str:
-        """Чому сумнівні треки не перевіряються за звуком; порожньо, якщо все гаразд."""
-        if not self.settings.acoustid_key:
-            return UI["no_acoustid"]
-        return "" if self._fingerprinter else UI["no_fpcalc"]
+        """Чому треки не перевіряються за звуком; порожньо, якщо все гаразд."""
+        if self.settings.acoustid_key and self._fingerprinter:
+            return ""
+        problem = UI["no_fpcalc" if self.settings.acoustid_key else "no_acoustid"]
+        return UI["distrust"].format(problem=problem) if self.settings.distrust_tags else problem
 
     # Ручний вибір
 

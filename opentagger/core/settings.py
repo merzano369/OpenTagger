@@ -43,6 +43,7 @@ class Settings:
     rival_margin: float = 5.0
     duration_tolerance: float = 3.0
     acoustid_key: str = ""
+    distrust_tags: bool = False
     covers: bool = True
     covers_replace: bool = False
     cover_size: int = 500

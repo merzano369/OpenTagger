@@ -93,3 +93,12 @@ def test_switch_and_taken_name(library: Library, tmp_path: Path) -> None:
     assert library.scan()["Snow.mp3"].target == folder / "Snow (2).mp3"
     library.configure(duplicates=False)
     assert _duplicates(library.scan()) == set()
+
+
+def test_with_in_brackets_is_feat(library: Library) -> None:
+    """Як у скрипті remove_duplicates.py: «(with X)» — запрошений виконавець."""
+    library.add("a/snow.mp3", "Snow (with Someone)", "Anna Lind")
+    library.add("b/snow.flac", "Snow", "Anna Lind")
+    plan = library.scan()
+    assert plan["a/snow.mp3"].action is Action.DUPLICATE
+    assert plan["b/snow.flac"].action is not Action.DUPLICATE

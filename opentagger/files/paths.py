@@ -11,10 +11,14 @@ _WINDOWS_LIMIT = 248
 
 def io_path(path: Path) -> Path:
     """Шлях, придатний для файлових операцій, навіть якщо він довший за 260 символів."""
-    text = str(path)
-    if os.name != "nt" or len(text) < _WINDOWS_LIMIT or text.startswith("\\\\?\\"):
-        return path
+    return path if len(str(path)) < _WINDOWS_LIMIT else unlimited(path)
+
+
+def unlimited(path: Path) -> Path:
+    """Той самий шлях без обмеження довжини — зокрема для обходу папок, глибина яких невідома."""
     text = str(path.absolute())
+    if os.name != "nt" or text.startswith("\\\\?\\"):
+        return path
     return Path("\\\\?\\UNC" + text[1:] if text.startswith("\\\\") else "\\\\?\\" + text)
 
 

@@ -19,6 +19,7 @@ from opentagger.db.caches import MatchCache
 from opentagger.db.music import MusicDb
 from opentagger.db.plan import PlanStore
 from opentagger.db.records import to_json
+from opentagger.matching.filename import check_file_name
 from opentagger.matching.scoring import TRACK_WEIGHT, album_similarity, compare, judge, same_song
 from opentagger.matching.versions import is_remaster
 
@@ -168,7 +169,7 @@ class RecognizeStep:
 
             def queries() -> Iterator[list[Query]]:
                 for group in waiting:
-                    yield [(item.hint, item.track.duration) for item in plan.get(group)]
+                    yield [(self._hint(item), item.track.duration) for item in plan.get(group)]
 
             workers = self._settings.workers
             pooled = workers > 1 and sum(map(len, waiting)) >= _POOL_FROM
@@ -193,14 +194,20 @@ class RecognizeStep:
 
     def _save(self, plan: PlanStore, items: list[PlannedChange], matches: list[Match]) -> None:
         for item, match in zip(items, matches, strict=True):
-            accept(item, match)
+            accept(item, check_file_name(item, match) if self._settings.distrust_tags else match)
         plan.save(items)
+
+    def _hint(self, item: PlannedChange) -> Tags:
+        """Чужим MBID та ISRC можна не довіряти; ті, що записала сама програма, лишаються."""
+        if self._settings.distrust_tags and not item.managed:
+            return replace(item.hint, recording_id="", release_id="", isrc="")
+        return item.hint
 
     def _key(self, build: str, items: list[PlannedChange]) -> str:
         """Усе, від чого залежить результат групи: база, пороги та самі файли."""
         s = self._settings
         rules = [s.sure_score, s.missing_score, s.rival_margin, s.duration_tolerance]
-        files = [(i.track.path.name, i.track.size, i.track.mtime_ns, i.hint) for i in items]
+        files = [(i.track.path.name, i.track.size, i.track.mtime_ns, self._hint(i)) for i in items]
         return hashlib.sha256(to_json([build, rules, files]).encode()).hexdigest()
 
 
@@ -208,8 +215,9 @@ def accept(item: PlannedChange, match: Match) -> None:
     """Записати результат у рядок плану. Теги змінює лише статус «Впевнено»."""
     item.match = match
     item.candidate = match.best if match.status is Status.SURE else None
-    if item.candidate:
-        item.tags = item.candidate.apply_to(item.tags)
+    # Від свого початкового стану: попередній кандидат міг уже підставити свої теги.
+    own = replace(item.track.tags, genre=item.tags.genre)
+    item.tags = item.candidate.apply_to(own) if item.candidate else own
 
 
 def _paths(items: Sequence[PlannedChange]) -> list[Path]:

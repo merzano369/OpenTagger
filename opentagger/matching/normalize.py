@@ -12,7 +12,8 @@ _LETTERS = str.maketrans(
 _APOSTROPHES = re.compile("['’‘ʼ`´ʹ′]")
 _SEPARATORS = re.compile(r"[\W_]+")
 _FEAT = r"(?:feat|ft|featuring)\b"
-_FEAT_IN_BRACKETS = re.compile(rf"\s*[(\[]\s*{_FEAT}[^)\]]*[)\]]", re.IGNORECASE)
+# «(with X)» — те саме, що «feat.», але лише в дужках: «Stay with Me» — просто назва.
+_FEAT_IN_BRACKETS = re.compile(rf"\s*[(\[]\s*(?:{_FEAT}|with\b)[^)\]]*[)\]]", re.IGNORECASE)
 _FEAT_TAIL = re.compile(rf"\s+{_FEAT}[^(\[]*", re.IGNORECASE)
 _MAX_TOKEN = 200
 

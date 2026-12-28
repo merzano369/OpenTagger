@@ -62,6 +62,7 @@ REASONS = {
     Reason.ALBUM: "альбом не збігається",
     Reason.CLOSE_RIVAL: "є інший такий самий схожий трек",
     Reason.MBID_CONFLICT: "MBID у тегах вказує на інший запис",
+    Reason.FILE_NAME: "назва файлу вказує на іншу пісню",
     Reason.SOUND_CONFIRMED: "підтверджено за звуком",
     Reason.SOUND_CONFLICT: "звук суперечить тегам",
     Reason.SOUND_UNKNOWN: "звуку нема в AcoustID",
@@ -194,6 +195,7 @@ UI = {
     "files": "Файлів",
     "folder": "Папка",
     "no_acoustid": "Перевірка за звуком вимкнена: ключ AcoustID не введено",
+    "distrust": "Теги не перевірено за звуком. {problem}",
     "no_fpcalc": "Перевірка за звуком вимкнена: не знайдено програму fpcalc",
 }
 
@@ -240,6 +242,9 @@ SETTINGS = {
     "rival_margin": "Відрив від другого кандидата",
     "duration_tolerance": "Допустима різниця тривалості, с",
     "acoustid_key": "Ключ AcoustID",
+    "distrust_tags": "Не довіряти наявним тегам: перевіряти за звуком усі треки",
+    "distrust_warning": "Без ключа AcoustID звук не перевіряється: програма звірятиме теги лише"
+    " з базою та назвою файлу.",
     "acoustid_link": '<a href="https://acoustid.org/new-application">Отримати ключ</a>',
     "music_db": "Файл бази музики",
     "workers": "Кількість потоків",
