@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
-from dataclasses import fields, is_dataclass
-from functools import cache
+from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
 from opentagger.core.models import Candidate, Match, Reason, Status, Tags, Track
+
+_DEFAULTS = {
+    kind: tuple((f.name, f.default) for f in fields(kind))
+    for kind in (Tags, Track, Candidate, Match)
+}
 
 
 def to_json(value: Any) -> str:
@@ -16,14 +20,8 @@ def to_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, default=_encode)
 
 
-@cache
-def _defaults(kind: Any) -> tuple[tuple[str, Any], ...]:
-    """Поля dataclass і їхні стандартні значення; для інших типів порожньо."""
-    return tuple((f.name, f.default) for f in fields(kind)) if is_dataclass(kind) else ()
-
-
 def _encode(value: Any) -> Any:
-    if known := _defaults(type(value)):
+    if known := _DEFAULTS.get(type(value)):
         return {name: item for name, default in known if (item := getattr(value, name)) != default}
     if isinstance(value, Path):
         return str(value)
