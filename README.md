@@ -1,33 +1,100 @@
+<div align="center">
+
+<img src="packaging/icon.svg" width="112" alt="OpenTagger icon">
+
 # OpenTagger
 
-Програма для Windows, яка сама впорядковує музичну бібліотеку:
+**Cleans up a messy music library: fixes tags, renames and sorts files, and sets duplicates aside.<br>You see every change first, and you can undo it later.**
 
-- виправляє теги за локальною базою [MusicBrainz](https://musicbrainz.org/), без обмежень на кількість запитів;
-- перевіряє сумнівні треки за звуком через [AcoustID](https://acoustid.org/);
-- прибирає дублікати й лишає найякіснішу копію;
-- складає сингли та одиночні треки в папку `Singles`, а коли з'являється решта альбому, повертає їх назад;
-- бере жанр із назви папки;
-- перейменовує файли за одним шаблоном і додає обкладинки.
+**English** · [Українська](README.uk.md)
 
-Формати: FLAC, MP3, M4A, OGG, OPUS.
+[![Tests](https://github.com/merzano369/OpenTagger/actions/workflows/ci.yml/badge.svg)](https://github.com/merzano369/OpenTagger/actions/workflows/ci.yml)
+[![Installer](https://github.com/merzano369/OpenTagger/actions/workflows/build.yml/badge.svg)](https://github.com/merzano369/OpenTagger/actions/workflows/build.yml)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
-![Головне вікно](docs/screenshots/main-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/main-dark.png">
+  <img src="docs/screenshots/main-light.png" alt="Main window: a list of files with their status, the old path and the new path">
+</picture>
 
-## Безпека файлів
+<sub>Each file has a status, its current path and its new path. The panel on the right helps with doubtful tracks. The interface is currently in Ukrainian only.</sub>
 
-- До натискання «Застосувати» жоден файл не змінюється: спершу видно весь список «Було → Стане».
-- Сумнівні й незнайдені треки програма не чіпає, доки ви самі не виберете правильний варіант.
-- Кожну операцію можна скасувати: повертаються теги, обкладинки, імена й папки.
-- Нічого не видаляється. Дублікати переїжджають у папку `<бібліотека>_дублікати` поруч.
-- Якщо комп'ютер вимкнувся посеред роботи, програма запропонує довести справу до кінця або все повернути.
+</div>
 
-Уперше запустіть програму на **копії** бібліотеки.
+## What it does
 
-## Встановлення
+OpenTagger is a free, open-source Windows program for large, mixed music folders. It compares your files with a copy of the [MusicBrainz](https://musicbrainz.org/) database stored on your computer.
 
-Інсталятор збирає GitHub Actions: відкрийте [останню успішну збірку](../../actions/workflows/build.yml), унизу сторінки завантажте `OpenTagger-setup`. Для цього потрібно увійти в GitHub. Програма не підписана сертифікатом, тому Windows може показати попередження SmartScreen.
+- **Fixes tags**: title, artist, album, track number, year and cover art.
+- **Renames and sorts files** using a template you choose, such as `Artist/Album/01 - Title`.
+- **Finds duplicates**, keeps the best-quality copy and moves the others to a separate folder.
+- **Collects singles** and stray album tracks in a `Singles` folder. When the rest of an album appears, its tracks move back.
+- **Checks doubtful tracks by sound** with [AcoustID](https://acoustid.org/) (optional, needs a free key).
+- **Can take the genre from your folder names**.
 
-З вихідного коду (Python 3.11 або новіший):
+Supported formats: FLAC, MP3, M4A, OGG and OPUS.
+
+## Your files stay safe
+
+- Nothing changes until you press Apply.
+- Doubtful tracks are left alone until you decide.
+- Tags, covers, names and folders can all be restored, even after a restart.
+- Duplicates are moved, never deleted.
+- If the computer shuts down halfway, OpenTagger offers to finish the job or roll it back.
+
+It is still a new program, so try it on a **copy** of your library first.
+
+## Pros and cons
+
+| 👍 Pros | 👎 Cons |
+|---|---|
+| Local database: no waiting for a server on every track | The database takes about 13 GB, and building it needs more space for a while |
+| Shows the full list of changes before touching any file | The interface is in Ukrainian only |
+| Undo works for whole operations, even after a restart | New project, not yet tested on many real libraries |
+| Finds duplicates and keeps the best copy | Five audio formats only |
+| Asks you when it is not sure | No manual tag editor: you choose from the matches it finds |
+| Free and open source, with a window and a command line | The installer is not signed, so Windows may show a warning |
+
+## How it compares
+
+| | OpenTagger | [MusicBrainz Picard](https://picard.musicbrainz.org/) | [beets](https://beets.io/) | [Mp3tag](https://www.mp3tag.de/en/) |
+|---|---|---|---|---|
+| **Best for** | Cleaning up a large mixed library | Careful tagging, album by album | People who like the command line | Editing tags by hand |
+| **Interface** | Window and command line | Window | Command line | Window |
+| **MusicBrainz lookup** | Local database | Online, [about 1 request per second](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting) | Online, [1 request per second by default](https://beets.readthedocs.io/en/stable/plugins/musicbrainz.html) | Online |
+| **Undo saved changes** | Yes, even after a restart | No built-in option found | No built-in option found | Yes, but [not after a restart](https://community.mp3tag.de/t/where-is-undo-data-stored/69239) |
+| **Duplicates** | Keeps the best copy, moves the rest | [Not designed for this](https://picard-docs.musicbrainz.org/en/v3.0/about_picard/introduction.html) | [Plugin](https://beets.readthedocs.io/en/stable/plugins/duplicates.html) | No dedicated tool found |
+| **Recognition by sound** | Yes, with a free key | Yes | [Plugin](https://beets.readthedocs.io/en/stable/plugins/chroma.html) | Not built in |
+| **Disk space for data** | About 13 GB | Small | Small | Small |
+| **Maturity** | New | Established | Established | Established |
+
+<sub>Based on official documentation and user forums, December 2026. Found a mistake? Please open an issue.</sub>
+
+**Choose something else if** you want to edit tags by hand (Mp3tag), need the exact edition of every album (Picard), or want many plugins and scripts (beets).
+
+## Speed
+
+Measured on a Ryzen 5 5600G with an NVMe drive:
+
+| Task | Result |
+|---|---|
+| Scan 1,000 tracks | 4 seconds |
+| Scan 100,000 tracks (synthetic test data) | 4 min 21 s |
+| Search in the full database of 41.6 million recordings | 95% of searches under 10 ms |
+| Build the database (once) | 45 minutes |
+
+The test files contained almost no audio, so applying changes to real music takes longer. Full results: [BENCHMARKS.md](BENCHMARKS.md) (in Ukrainian).
+
+## Install
+
+You need 64-bit Windows and about 32 GB of free space for the first setup: 8 GB for the download and 24 GB for the build. The finished database takes about 13 GB.
+
+1. Sign in to GitHub and open the [latest successful build](https://github.com/merzano369/OpenTagger/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess).
+2. Download `OpenTagger-setup` at the bottom of the page and unzip it.
+3. Run the installer. If SmartScreen appears, choose **More info → Run anyway**.
+
+<details>
+<summary><b>Run from source</b> (Python 3.11 or newer)</summary>
 
 ```
 git clone https://github.com/merzano369/OpenTagger.git
@@ -36,62 +103,77 @@ pip install .
 opentagger-gui
 ```
 
-Для перевірки за звуком покладіть `fpcalc` ([Chromaprint](https://acoustid.org/chromaprint)) у `PATH`. В інсталяторі він уже є.
+For recognition by sound, put `fpcalc` from [Chromaprint](https://acoustid.org/chromaprint) in your `PATH`. The installer already includes it.
 
-## Перший запуск
+</details>
 
-1. Вікно вітання коротко пояснить, що робить програма. Пізніше його відкриває кнопка «Довідка».
-2. Програма попросить зібрати базу музики. Вона завантажує дамп MusicBrainz (близько 8 ГБ) або бере вже скачаний `mbdump.tar.bz2`. Завантаження можна перервати й продовжити.
-3. Перетягніть у вікно папку з музикою.
-4. Перегляньте список. Для сумнівних треків праворуч є кандидати й ручний пошук.
-5. Натисніть «Застосувати».
+## First steps
 
-![Вікно вітання](docs/screenshots/welcome-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/welcome-dark.png">
+  <img align="right" width="380" src="docs/screenshots/welcome-light.png" alt="Welcome window with five steps">
+</picture>
 
-На Ryzen 5 5600G з NVMe база збирається 45 хвилин і займає 13 ГБ, під час збірки потрібно 24 ГБ вільного місця (плюс 8 ГБ на сам дамп). Подробиці — у [BENCHMARKS.md](BENCHMARKS.md).
+1. **Build the database.** The program downloads MusicBrainz data and prepares it. You only do this once, and you can pause the download.
+2. **Drop your music folder** into the window.
+3. **Review the list.** For doubtful tracks, pick the right match on the right or keep the file as it is.
+4. **Press Apply** («Застосувати»).
+5. **Changed your mind?** Press Undo («Скасувати останнє»).
 
-### Перевірка за звуком
+<br clear="right">
 
-Введіть у налаштуваннях безплатний ключ AcoustID ([отримати](https://acoustid.org/new-application)). Без ключа програма працює, але сумнівні треки доведеться переглядати самостійно.
+### Many wrong tags?
 
-Якщо в бібліотеці багато неправильних тегів, увімкніть **«Не довіряти наявним тегам»**: за звуком перевіряться всі треки. AcoustID дозволяє 3 запити на секунду, тому перша перевірка 10 000 треків триває близько години. Результати запам'ятовуються.
+Add a free [AcoustID key](https://acoustid.org/new-application) in the settings, then turn on «Не довіряти наявним тегам» (Don't trust existing tags). OpenTagger will check every track by sound. AcoustID allows 3 requests per second, so 10,000 tracks take about an hour the first time.
 
-## Командний рядок
+<details>
+<summary><b>Settings and database windows</b></summary>
+<br>
 
-Усе, що вміє вікно, доступне й у терміналі (в інсталяторі це `opentagger-cli.exe`):
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-dark.png">
+  <img src="docs/screenshots/settings-light.png" alt="Settings window">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/setup-dark.png">
+  <img src="docs/screenshots/setup-light.png" alt="Database setup window">
+</picture>
+
+</details>
+
+<details>
+<summary><b>Command line</b></summary>
+<br>
+
+The installed version is called `opentagger-cli.exe`.
 
 ```
-opentagger db build mbdump.tar.bz2     зібрати базу з готового файлу
-opentagger db update                   завантажити свіжий дамп і зібрати базу
-opentagger scan "D:\Музика"            скласти план, нічого не змінюючи
-opentagger preview --filter doubt      показати сумнівні треки
-opentagger candidates 15               кандидати для рядка 15
-opentagger candidates 15 --search "виконавець назва"
-opentagger choose 15 2                 прийняти кандидата 2
-opentagger keep 15                     лишити файл як є
-opentagger apply                       застосувати план
-opentagger history                     список операцій
-opentagger undo                        скасувати останню операцію (або undo НОМЕР)
-opentagger recover                     довести до кінця операцію, що обірвалася
-opentagger settings                    показати або змінити налаштування
+opentagger db update                   download fresh data and build the database
+opentagger db build mbdump.tar.bz2     build it from a file you already have
+opentagger scan "D:\Music"             make a plan without changing any files
+opentagger preview --filter doubt      show doubtful tracks
+opentagger candidates 15               show matches for row 15
+opentagger choose 15 2                 accept match 2 for row 15
+opentagger keep 15                     leave the file as it is
+opentagger apply                       apply the plan
+opentagger history                     list past operations
+opentagger undo                        undo the last operation
+opentagger recover                     finish an interrupted operation
+opentagger settings                    show or change settings
 ```
 
-Дані програми лежать у папці, яку можна змінити змінною `OPENTAGGER_HOME`.
+</details>
 
-## Для розробників
+## For developers
 
 ```
 pip install -e .[dev,build]
 ruff check . && mypy && pytest
 ```
 
-- [PLAN.md](PLAN.md) — вимоги; [DECISIONS.md](DECISIONS.md) — рішення та список неперевіреного.
-- [docs/database.md](docs/database.md) — схеми обох баз.
-- [BENCHMARKS.md](BENCHMARKS.md) — заміри, їх можна повторити з папки `benchmarks/`.
-- Новий крок обробки — це клас із методом `run` і рядок у `OpenTagger._pipeline`. Приклад є в `tests/test_extension.py`.
-- Іконка: `packaging/icon.svg`, після зміни запустіть `python packaging/make_icon.py`.
-- Інсталятор: `python packaging/fetch_fpcalc.py`, `pyinstaller packaging/opentagger.spec`, далі Inno Setup із `packaging/installer.iss`.
+More documentation, in Ukrainian: [database design](docs/database.md), [decisions and what is not yet verified](DECISIONS.md), [requirements](PLAN.md).
 
-## Ліцензія
+## License
 
-GPL-3.0-or-later. Сторонні компоненти перелічено в [THIRD_PARTY.md](THIRD_PARTY.md).
+[GPL-3.0-or-later](LICENSE). Third-party components are listed in [THIRD_PARTY.md](THIRD_PARTY.md). Music data comes from [MusicBrainz](https://musicbrainz.org/).
