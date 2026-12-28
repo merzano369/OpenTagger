@@ -31,8 +31,8 @@ from opentagger.matching.normalize import normalize, normalize_artist, squash
 
 _CHUNK = 4 << 20
 _SEARCH_BATCH = 5_000
-# Готова база плюс тимчасові файли сортування індексів, відносно розміру архіву.
-_SPACE_FACTOR = 4
+# Готова база плюс тимчасові файли сортування; виміряно 2,5 (BENCHMARKS.md).
+_SPACE_FACTOR = 3
 _CACHE_KIB = 1 << 20
 # Далі все впирається у запис одним потоком (BENCHMARKS.md).
 _MAX_PARSERS = 4
@@ -98,7 +98,6 @@ class _Builder:
         for pragma in ("journal_mode = OFF", "synchronous = OFF", "locking_mode = EXCLUSIVE"):
             self._db.execute(f"PRAGMA {pragma}")
         self._db.execute(f"PRAGMA cache_size = -{_CACHE_KIB}")
-        self._db.execute(f"PRAGMA threads = {self._unpack_workers}")
         self._db.executescript(schema.TABLES)
         self._load(dump)
         self._control.step("dates")

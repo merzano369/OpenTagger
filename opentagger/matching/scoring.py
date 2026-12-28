@@ -126,6 +126,11 @@ def judge(
     return Match(Status.DOUBT if reasons else Status.SURE, candidates, tuple(reasons))
 
 
+def _numbers(title: str) -> list[str]:
+    """«Symphony no. 91» і «Symphony no. 84» майже однакові як текст, але це різні твори."""
+    return sorted(str(int(number)) for number in re.findall(r"\d+", core_title(title)))
+
+
 def doubts(hint: Tags, seconds: float, best: Candidate, settings: Settings) -> list[Reason]:
     """Чому обраний кандидат може бути хибним; порожній список — сумнівів нема."""
     similarity = compare(hint, seconds, best, settings.duration_tolerance)
@@ -134,7 +139,7 @@ def doubts(hint: Tags, seconds: float, best: Candidate, settings: Settings) -> l
         reasons.append(Reason.TITLE_ONLY)
     elif similarity.artist < _SAME_TEXT:
         reasons.append(Reason.WEAK_ARTIST)
-    if similarity.title < _SAME_TEXT:
+    if similarity.title < _SAME_TEXT or _numbers(hint.title) != _numbers(best.title):
         reasons.append(Reason.WEAK_TITLE)
     if similarity.duration is None:
         reasons.append(Reason.NO_DURATION)

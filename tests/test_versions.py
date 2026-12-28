@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from opentagger.core.models import Match, Reason, Status, Tags
 from opentagger.core.settings import Settings
 from opentagger.db.music import MusicDb
 from opentagger.matching.recognize import recognize_folder
+from opentagger.matching.scoring import doubts
 from opentagger.matching.versions import core_title, title_version
 from tests.mbdump import Catalog
 
@@ -71,3 +74,12 @@ def test_remaster_in_title(music: MusicDb, catalog: Catalog) -> None:
     assert match.best.release_id == catalog.releases["First Flight (remastered)"]
     no_remaster = _one(music, Tags("Snow (Remastered)", "Anna Lind"), 10)
     assert (no_remaster.status, no_remaster.reasons) == (Status.DOUBT, (Reason.VERSION,))
+
+
+def test_other_number_is_another_piece(music: MusicDb) -> None:
+    """Довгі класичні назви різняться лише номером твору."""
+    [snow] = music.candidates(music.find("Snow", "Anna Lind"))[:1]
+    title = "Symphony no. {} in E-flat major, Hob. I: Andante"
+    best = replace(snow, title=title.format(84))
+    assert Reason.WEAK_TITLE in doubts(Tags(title.format(91), snow.artist), 10, best, Settings())
+    assert doubts(Tags(title.format("084"), snow.artist), 10, best, Settings()) == []
